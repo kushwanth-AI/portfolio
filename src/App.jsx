@@ -48,10 +48,15 @@ import {
   SiRedis,
 } from 'react-icons/si'
 import { FaAws } from 'react-icons/fa6'
-import kushwanthImage from './assets/kushwanth.png'
+// Profile photo as WebP, generated from src/assets/kushwanth.png (kept as the source file):
+// 256px covers every avatar placement (max ~58 CSS px, up to 4x density); 640/896 serve the gallery tile.
+import kushwanthAvatar from './assets/kushwanth-256.webp'
+import kushwanthPhoto640 from './assets/kushwanth-640.webp'
+import kushwanthPhoto896 from './assets/kushwanth-896.webp'
 import AvatarBadge from './components/AvatarBadge'
 import InteractiveNetworkBackground from './components/InteractiveNetworkBackground'
-import InteractiveStripeVisualization, { VIZ_THEMES } from './components/InteractiveStripeVisualization'
+import InteractiveStripeVisualization from './components/InteractiveStripeVisualization'
+import { VIZ_THEMES } from './components/vizThemes'
 import MouseGlowBackground from './components/MouseGlowBackground'
 
 const technologies = [
@@ -301,6 +306,8 @@ const galleryItems = [
     category: 'Workspace',
     size: 'tile-tall',
     image: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=80',
+    width: 900,
+    height: 601,
   },
   {
     title: 'Model Experiments',
@@ -308,6 +315,8 @@ const galleryItems = [
     category: 'Projects',
     size: 'tile-wide',
     image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80',
+    width: 1000,
+    height: 667,
   },
   {
     title: 'Healthcare AI Build',
@@ -315,13 +324,18 @@ const galleryItems = [
     category: 'Projects',
     size: 'tile-large',
     image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1000&q=80',
+    width: 1000,
+    height: 667,
   },
   {
     title: 'Kushwanth',
     caption: 'Personal portfolio photo placeholder.',
     category: 'Workspace',
     size: 'tile-tall',
-    image: kushwanthImage,
+    image: kushwanthPhoto896,
+    srcSet: `${kushwanthPhoto640} 640w, ${kushwanthPhoto896} 896w`,
+    width: 896,
+    height: 1152,
   },
   {
     title: 'Backend Notes',
@@ -329,6 +343,8 @@ const galleryItems = [
     category: 'Workspace',
     size: 'tile-medium',
     image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=900&q=80',
+    width: 900,
+    height: 601,
   },
   {
     title: 'Analytics Dashboard',
@@ -336,6 +352,8 @@ const galleryItems = [
     category: 'Projects',
     size: 'tile-wide',
     image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80',
+    width: 1000,
+    height: 667,
   },
   {
     title: 'Learning Milestone',
@@ -343,6 +361,8 @@ const galleryItems = [
     category: 'Certifications',
     size: 'tile-medium',
     image: 'https://images.unsplash.com/photo-1523580846011-d3a5bc25702b?auto=format&fit=crop&w=900&q=80',
+    width: 900,
+    height: 600,
   },
   {
     title: 'Team Collaboration',
@@ -350,6 +370,8 @@ const galleryItems = [
     category: 'Events',
     size: 'tile-large',
     image: 'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1000&q=80',
+    width: 1000,
+    height: 750,
   },
   {
     title: 'Code Review',
@@ -357,6 +379,8 @@ const galleryItems = [
     category: 'Projects',
     size: 'tile-medium',
     image: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=900&q=80',
+    width: 900,
+    height: 600,
   },
   {
     title: 'Conference Moment',
@@ -364,6 +388,8 @@ const galleryItems = [
     category: 'Events',
     size: 'tile-wide',
     image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1000&q=80',
+    width: 1000,
+    height: 667,
   },
 ]
 
@@ -512,10 +538,45 @@ function TestimonialCard({ testimonial }) {
   )
 }
 
+// Gallery tiles crop with object-fit: cover, so the image must be as wide as the tile OR as wide as
+// the tile height × image aspect ratio, whichever is larger. Heights mirror App.css: grid rows are
+// 90px + 20px gaps (tall 6 rows = 640, large 5 = 530, wide/medium 3 = 310; one column at <=620px
+// spans 4 rows = 420). Widths are upper bounds of the grid columns at each breakpoint.
+const TILE_HEIGHTS = { 'tile-tall': 640, 'tile-large': 530, 'tile-wide': 310, 'tile-medium': 310 }
+const GALLERY_STEP_WIDTHS = [480, 720]
+
+function gallerySizes(item) {
+  const aspect = item.width / item.height
+  const spansTwoColumns = item.size === 'tile-large' || item.size === 'tile-wide'
+  const cover = (height) => Math.ceil(height * aspect)
+  const mobile = Math.max(590, cover(420))
+  const tablet = Math.max(spansTwoColumns ? 810 : 400, cover(TILE_HEIGHTS[item.size]))
+  const desktop = Math.max(spansTwoColumns ? 700 : 340, cover(TILE_HEIGHTS[item.size]))
+  return `(max-width: 620px) ${mobile}px, (max-width: 880px) ${tablet}px, ${desktop}px`
+}
+
+// Smaller Unsplash renditions (same photo and framing, w= only) up to the width used today, so no
+// screen ever gets a lower-resolution image than before; 1x screens can pick a smaller file.
+function gallerySrcSet(item) {
+  if (item.srcSet) return item.srcSet
+  return [...GALLERY_STEP_WIDTHS.filter((w) => w < item.width), item.width]
+    .map((w) => `${item.image.replace(/([?&])w=\d+/, `$1w=${w}`)} ${w}w`)
+    .join(', ')
+}
+
 function GalleryCard({ item }) {
   return (
     <article className={`gallery-card reveal ${item.size}`}>
-      <img src={item.image} alt={item.title} />
+      <img
+        src={item.image}
+        srcSet={gallerySrcSet(item)}
+        sizes={gallerySizes(item)}
+        width={item.width}
+        height={item.height}
+        loading="lazy"
+        decoding="async"
+        alt={item.title}
+      />
       <div className="gallery-content">
         <span>{item.category}</span>
         <h3>{item.title}</h3>
@@ -574,28 +635,6 @@ function ProjectVisual({ type = 'agents' }) {
             <strong>Floor 2</strong>
             <small>20 m ahead</small>
             <MapPin size={24} />
-          </div>
-        </>
-      )}
-
-      {type === 'ble' && (
-        <>
-          <div className="beacon-device">
-            <Radio size={54} />
-            <span />
-          </div>
-          <span className="signal-ring signal-one" />
-          <span className="signal-ring signal-two" />
-          <span className="signal-ring signal-three" />
-          <div className="tracking-dots">
-            <span />
-            <span />
-            <span />
-          </div>
-          <div className="ble-metrics">
-            <span>Realtime Tracking</span>
-            <span>Proximity Detection</span>
-            <span>Indoor Positioning</span>
           </div>
         </>
       )}
@@ -736,6 +775,9 @@ function App() {
   const [vizTheme, setVizTheme] = useState(() => localStorage.getItem('viz-theme') || 'stripe')
   const [showVizPicker, setShowVizPicker] = useState(false)
   const vizPickerRef = useRef(null)
+  const cursorSpotRef = useRef(null)
+  const cursorGlowRef = useRef(null)
+  const revealObserverRef = useRef(null)
 
   const currentIcon = useMemo(() => (theme === 'dark' ? Sun : Moon), [theme])
   const ThemeIcon = currentIcon
@@ -769,11 +811,15 @@ function App() {
     const revealObserver = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) entry.target.classList.add('is-visible')
+          if (!entry.isIntersecting) return
+          entry.target.classList.add('is-visible')
+          // Revealed once for good: stop watching so the observer does not hold on to it.
+          revealObserver.unobserve(entry.target)
         })
       },
       { threshold: 0.14 },
     )
+    revealObserverRef.current = revealObserver
 
     revealItems.forEach((item, index) => {
       item.style.setProperty('--delay', `${Math.min(index * 45, 360)}ms`)
@@ -791,60 +837,115 @@ function App() {
 
     document.querySelectorAll('section[id]').forEach((section) => sectionObserver.observe(section))
 
+    // Decorative CSS animations keep repainting even when scrolled out of view. Pause them per
+    // region while off-screen (see .motion-paused in App.css); the margin resumes them just
+    // before they scroll back in, and play-state pausing keeps their timing continuous.
+    const motionObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => entry.target.classList.toggle('motion-paused', !entry.isIntersecting))
+      },
+      { rootMargin: '150px 0px' },
+    )
+
+    document.querySelectorAll('.stripe-gradient, .hero-tech, .project-lab, .project-card')
+      .forEach((region) => motionObserver.observe(region))
+
     return () => {
       revealObserver.disconnect()
+      revealObserverRef.current = null
       sectionObserver.disconnect()
+      motionObserver.disconnect()
     }
   }, [])
 
+  // Gallery cards that mount after a filter change are new DOM nodes the mount-time reveal pass
+  // never saw, so they would keep the .reveal opacity: 0 forever. Hand any not-yet-revealed card
+  // to the same observer (observe() on an already-watched node is a no-op, so no duplicates).
+  useEffect(() => {
+    const revealObserver = revealObserverRef.current
+    if (!revealObserver) return
+    document.querySelectorAll('.gallery-grid .reveal:not(.is-visible)')
+      .forEach((card) => revealObserver.observe(card))
+  }, [visibleGalleryItems])
+
   useEffect(() => {
     const projectSection = document.querySelector('.project-lab')
-    if (!projectSection) return undefined
+    const spot = cursorSpotRef.current
+    const glow = cursorGlowRef.current
+    if (!projectSection || !spot || !glow) return undefined
 
+    const spotLayer = spot.parentElement
     let frame = 0
-    let visible = !document.hidden
+    let documentVisible = !document.hidden
+    let inView = false
+    // Positions in % of the section (x, y), eased towards the pointer; 50/50 is the resting position.
     const cursor = { x: 50, y: 50 }
     const current = { x: 50, y: 50 }
+    const size = { sectionWidth: 0, layerWidth: 0, layerHeight: 0 }
+
+    function applyCursor() {
+      const glowX = ((current.x - 50) / 100) * size.sectionWidth
+      const spotX = ((current.x - 50) / 100) * size.layerWidth
+      const spotY = ((current.y - 50) / 100) * size.layerHeight
+      glow.style.transform = `translate3d(calc(-50% + ${glowX.toFixed(1)}px), -50%, 0)`
+      spot.style.transform = `translate3d(${spotX.toFixed(1)}px, ${spotY.toFixed(1)}px, 0)`
+    }
 
     function renderCursor() {
-      if (!visible) {
-        frame = 0
-        return
-      }
+      frame = 0
+      if (!documentVisible || !inView) return
 
       current.x += (cursor.x - current.x) * 0.14
       current.y += (cursor.y - current.y) * 0.14
-      projectSection.style.setProperty('--cursor-x', `${current.x}%`)
-      projectSection.style.setProperty('--cursor-y', `${current.y}%`)
-      projectSection.style.setProperty('--cursor-shift-x', `${((current.x - 50) * 0.18).toFixed(2)}px`)
-      projectSection.style.setProperty('--cursor-shift-y', `${((current.y - 50) * 0.18).toFixed(2)}px`)
-      frame = requestAnimationFrame(renderCursor)
+      const settled = Math.abs(cursor.x - current.x) < 0.05 && Math.abs(cursor.y - current.y) < 0.05
+      if (settled) {
+        current.x = cursor.x
+        current.y = cursor.y
+      }
+      applyCursor()
+      if (!settled) frame = requestAnimationFrame(renderCursor)
+    }
+
+    function startCursor() {
+      if (!frame && documentVisible && inView) frame = requestAnimationFrame(renderCursor)
+    }
+
+    function stopCursor() {
+      if (frame) cancelAnimationFrame(frame)
+      frame = 0
     }
 
     function moveCursor(event) {
       const rect = projectSection.getBoundingClientRect()
       cursor.x = ((event.clientX - rect.left) / rect.width) * 100
       cursor.y = ((event.clientY - rect.top) / rect.height) * 100
-      if (!frame && visible) frame = requestAnimationFrame(renderCursor)
+      size.sectionWidth = rect.width
+      size.layerWidth = spotLayer.offsetWidth
+      size.layerHeight = spotLayer.offsetHeight
+      startCursor()
     }
 
     function toggleVisibility() {
-      visible = !document.hidden
-      if (visible && !frame) frame = requestAnimationFrame(renderCursor)
-      if (!visible && frame) {
-        cancelAnimationFrame(frame)
-        frame = 0
-      }
+      documentVisible = !document.hidden
+      if (documentVisible) startCursor()
+      else stopCursor()
     }
 
-    projectSection.addEventListener('pointermove', moveCursor)
+    const visibilityObserver = new IntersectionObserver((entries) => {
+      inView = entries.some((entry) => entry.isIntersecting)
+      if (inView) startCursor()
+      else stopCursor()
+    })
+
+    visibilityObserver.observe(projectSection)
+    projectSection.addEventListener('pointermove', moveCursor, { passive: true })
     document.addEventListener('visibilitychange', toggleVisibility)
-    frame = requestAnimationFrame(renderCursor)
 
     return () => {
+      visibilityObserver.disconnect()
       projectSection.removeEventListener('pointermove', moveCursor)
       document.removeEventListener('visibilitychange', toggleVisibility)
-      if (frame) cancelAnimationFrame(frame)
+      stopCursor()
     }
   }, [])
 
@@ -904,7 +1005,7 @@ function App() {
 
       <header className="navbar">
         <a className="brand" href="#hero" onClick={() => setMenuOpen(false)}>
-          <AvatarBadge initials="KY" imageSrc={kushwanthImage} size={46} title="Kushwanth Yantrapati" />
+          <AvatarBadge initials="KY" imageSrc={kushwanthAvatar} size={46} title="Kushwanth Yantrapati" />
           <span className="brand-text">
             <strong>Kushwanth Yantrapati</strong>
             <small>AI Engineer</small>
@@ -1042,7 +1143,7 @@ function App() {
 
               <div className="checkout-card">
                 <div className="checkout-profile">
-                  <img src={kushwanthImage} alt="Kushwanth Yantrapati" />
+                  <img src={kushwanthAvatar} width={256} height={329} decoding="async" alt="Kushwanth Yantrapati" />
                   <span>
                     <strong>Kushwanth</strong>
                     <small>AI Solutions Engineer</small>
@@ -1096,7 +1197,7 @@ function App() {
           <div className="about-layout">
             <div className="glass-panel about-text reveal">
               <div className="about-profile">
-                <img src={kushwanthImage} alt="Kushwanth Yantrapati" />
+                <img src={kushwanthAvatar} width={256} height={329} loading="lazy" decoding="async" alt="Kushwanth Yantrapati" />
                 <div>
                   <strong>Kushwanth Yantrapati</strong>
                   <span>AI Solutions Engineer - Agentic AI</span>
@@ -1147,6 +1248,9 @@ function App() {
         </section>
 
         <section id="projects" className="content-section project-lab">
+          <div className="project-cursor-layer" aria-hidden="true">
+            <span className="project-cursor-spot" ref={cursorSpotRef} />
+          </div>
           <MouseGlowBackground />
           <div className="project-mesh" aria-hidden="true">
             <span className="mesh-node node-a" />
@@ -1231,6 +1335,7 @@ function App() {
               </article>
             ))}
           </div>
+          <div className="project-cursor-glow" ref={cursorGlowRef} aria-hidden="true" />
         </section>
 
         <section id="blogs" className="content-section">

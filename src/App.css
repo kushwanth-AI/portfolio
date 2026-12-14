@@ -51,7 +51,8 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden makes body a scroll container, which traps the sticky navbar */
+  overflow-x: clip;
   color: var(--ink);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(246, 249, 252, 0.98) 38%, var(--bg) 100%);
@@ -65,7 +66,8 @@ body {
 
 #root {
   max-width: 100%;
-  overflow-x: hidden;
+  /* clip, not hidden: same reason as body (keeps .navbar position: sticky working) */
+  overflow-x: clip;
 }
 
 button,
@@ -385,6 +387,9 @@ img {
   gap: clamp(32px, 5vw, 70px);
   min-height: calc(100vh - 92px);
   padding: 78px 0 42px;
+  /* The brand link targets #hero, which starts below the navbar (offsetTop 72–84px). Without a margin the
+     jump stops there instead of at the top of the page; any margin >= that offset makes it land at 0. */
+  scroll-margin-top: 112px;
 }
 
 .hero-copy {
@@ -1254,34 +1259,48 @@ p {
 }
 
 .project-lab {
-  --cursor-x: 50%;
-  --cursor-y: 28%;
-  --cursor-shift-x: 0px;
-  --cursor-shift-y: 0px;
   overflow: hidden;
 }
 
-.project-lab::before,
-.project-lab::after {
-  position: absolute;
-  pointer-events: none;
-  content: "";
-}
-
 .project-lab::before {
+  position: absolute;
   inset: 24px -12vw -80px;
   z-index: -2;
+  pointer-events: none;
   background:
-    radial-gradient(circle at var(--cursor-x) var(--cursor-y), rgba(0, 212, 255, 0.2), transparent 22rem),
     radial-gradient(circle at 15% 24%, rgba(99, 91, 255, 0.2), transparent 28rem),
     radial-gradient(circle at 88% 18%, rgba(168, 85, 247, 0.2), transparent 26rem),
     linear-gradient(135deg, rgba(10, 37, 64, 0.05), transparent);
   animation: projectMeshDrift 18s ease-in-out infinite alternate;
+  content: "";
 }
 
-.project-lab::after {
+/* Cursor-following spot: same box and drift as .project-lab::before, moved with transform only
+   (App.jsx) so following the cursor never repaints the large section background. */
+.project-cursor-layer {
+  position: absolute;
+  inset: 24px -12vw -80px;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  animation: projectMeshDrift 18s ease-in-out infinite alternate;
+}
+
+.project-cursor-spot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44rem;
+  height: 44rem;
+  margin: -22rem 0 0 -22rem;
+  background: radial-gradient(circle, rgba(0, 212, 255, 0.2), transparent 22rem);
+  will-change: transform;
+}
+
+.project-cursor-glow {
+  position: absolute;
   top: 96px;
-  left: var(--cursor-x);
+  left: 50%;
   z-index: 0;
   width: 360px;
   height: 360px;
@@ -1289,8 +1308,10 @@ p {
   background: radial-gradient(circle, rgba(99, 91, 255, 0.18), rgba(0, 212, 255, 0.08) 42%, transparent 70%);
   filter: blur(18px);
   opacity: 0.78;
+  pointer-events: none;
   transform: translate3d(-50%, -50%, 0);
   transition: opacity 0.25s ease;
+  will-change: transform;
 }
 
 .project-mesh {
@@ -1722,12 +1743,8 @@ p {
 .medical-ui-float,
 .floor-map,
 .nav-phone,
-.beacon-device,
-.signal-ring,
-.tracking-dots,
 .sql-stream,
 .retrieval-particle,
-.ble-metrics,
 .agent-orbit,
 .agent-stack,
 .monitor-screen,
@@ -1865,7 +1882,6 @@ p {
 }
 
 .chat-workflow span,
-.ble-metrics span,
 .nav-phone {
   border: 1px solid rgba(125, 211, 252, 0.22);
   border-radius: 12px;
@@ -1873,8 +1889,7 @@ p {
   box-shadow: 0 0 24px rgba(99, 91, 255, 0.14);
 }
 
-.chat-workflow span,
-.ble-metrics span {
+.chat-workflow span {
   padding: 10px 12px;
   color: #dbeafe;
   font-size: 0.76rem;
@@ -1883,10 +1898,26 @@ p {
 
 .workflow-beam {
   height: 2px;
+  overflow: hidden;
   border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.9), transparent);
   box-shadow: 0 0 16px rgba(0, 212, 255, 0.48);
   animation: dataFlow 2.2s linear infinite;
+}
+
+/* The moving light was a background-position animation (repainted every frame). It is now a
+   strip of the same repeating gradient (tile = beam width) slid with transform: identical pixels,
+   composited. Covers ±2 beam widths, more than the original ±120px shift for both beams. */
+.workflow-beam::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -200%;
+  width: 500%;
+  background: linear-gradient(90deg, transparent, rgba(0, 212, 255, 0.9), transparent);
+  background-size: 20% 100%;
+  animation: dataFlowShift 2.2s linear infinite;
+  animation-delay: inherit;
+  content: "";
 }
 
 .beam-one { top: 208px; left: 58px; width: 156px; transform: rotate(14deg); }
@@ -1982,77 +2013,6 @@ p {
   color: #93c5fd;
   font-weight: 750;
 }
-
-.beacon-device {
-  top: 74px;
-  left: 64px;
-  display: grid;
-  width: 126px;
-  height: 154px;
-  place-items: center;
-  border: 1px solid rgba(125, 211, 252, 0.34);
-  border-radius: 42px 42px 30px 30px;
-  color: #bfdbfe;
-  background:
-    radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.28), transparent 22%),
-    linear-gradient(180deg, rgba(191, 219, 254, 0.9), rgba(99, 91, 255, 0.34));
-  box-shadow: 0 0 52px rgba(99, 91, 255, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.36);
-  animation: beaconLift 3.8s ease-in-out infinite alternate;
-}
-
-.beacon-device span {
-  position: absolute;
-  bottom: 18px;
-  width: 18px;
-  height: 18px;
-  border-radius: 999px;
-  background: rgba(10, 37, 64, 0.28);
-}
-
-.signal-ring {
-  top: 48px;
-  left: 32px;
-  width: 190px;
-  height: 190px;
-  border: 1px solid rgba(99, 91, 255, 0.48);
-  border-radius: 999px;
-  box-shadow: 0 0 34px rgba(99, 91, 255, 0.18);
-  animation: signalPulse 2.8s ease-out infinite;
-}
-
-.signal-two {
-  animation-delay: -0.9s;
-}
-
-.signal-three {
-  animation-delay: -1.8s;
-}
-
-.ble-metrics {
-  top: 60px;
-  right: 34px;
-  display: grid;
-  gap: 10px;
-  width: 180px;
-}
-
-.tracking-dots {
-  inset: 0;
-}
-
-.tracking-dots span {
-  position: absolute;
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: #00d4ff;
-  box-shadow: 0 0 16px rgba(0, 212, 255, 0.9);
-  animation: trackingDotMove 5.2s ease-in-out infinite;
-}
-
-.tracking-dots span:nth-child(1) { top: 66px; right: 86px; }
-.tracking-dots span:nth-child(2) { top: 148px; right: 122px; animation-delay: -1.6s; }
-.tracking-dots span:nth-child(3) { bottom: 62px; right: 62px; animation-delay: -3s; }
 
 .ai-panel {
   top: 42px;
@@ -2333,10 +2293,22 @@ p {
   right: 28px;
   left: 28px;
   height: 3px;
-  background: linear-gradient(90deg, #38bdf8 0 18%, transparent 18% 26%, #a78bfa 26% 34%, transparent 34% 42%, #38bdf8 42% 100%);
+  overflow: hidden;
   box-shadow: 0 0 18px rgba(56, 189, 248, 0.8);
-  background-size: 220% 100%;
+}
+
+/* Was background-position 0% → 220% on a 220%-wide tile (offset 0 → -2.64 × width). Now a
+   3-tile strip moved by the same offset with transform (-40% of 6.6 × width): same pixels, composited. */
+.pulse-line::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 660%;
+  background: linear-gradient(90deg, #38bdf8 0 18%, transparent 18% 26%, #a78bfa 26% 34%, transparent 34% 42%, #38bdf8 42% 100%);
+  background-size: 33.3333% 100%;
   animation: pulseLineMove 2.4s linear infinite;
+  content: "";
 }
 
 .pulse-dot {
@@ -2522,21 +2494,6 @@ p {
   to { transform: translate3d(18px, -12px, 0) scale(1.08); opacity: 0.68; }
 }
 
-@keyframes burstCoreDrift {
-  from { transform: translateX(-50%) rotate(-4deg) scale(1); opacity: 0.82; }
-  to { transform: translateX(-50%) rotate(5deg) scale(1.04); opacity: 1; }
-}
-
-@keyframes burstRayPulse {
-  0%, 100% { opacity: 0.18; transform: rotate(var(--angle)) scaleX(0.74); }
-  50% { opacity: 0.68; transform: rotate(var(--angle)) scaleX(1.04); }
-}
-
-@keyframes burstDotFloat {
-  0%, 100% { opacity: 0.42; transform: rotate(var(--angle)) translateX(calc(var(--distance) * 0.92)) scale(0.84); }
-  50% { opacity: 1; transform: rotate(var(--angle)) translateX(var(--distance)) scale(1.12); }
-}
-
 @keyframes orbitFloat {
   from { transform: translateX(-50%) translateY(0); }
   to { transform: translateX(-50%) translateY(-10px); }
@@ -2563,8 +2520,12 @@ p {
 }
 
 @keyframes dataFlow {
-  from { background-position: -120px 0; transform: translateX(0) rotate(var(--beam-rotate, 0deg)); }
-  to { background-position: 120px 0; transform: translateX(10px) rotate(var(--beam-rotate, 0deg)); }
+  from { transform: translateX(0) rotate(var(--beam-rotate, 0deg)); }
+  to { transform: translateX(10px) rotate(var(--beam-rotate, 0deg)); }
+}
+@keyframes dataFlowShift {
+  from { transform: translateX(-120px); }
+  to { transform: translateX(120px); }
 }
 
 .beam-one { --beam-rotate: 14deg; }
@@ -2628,8 +2589,8 @@ p {
 }
 
 @keyframes pulseLineMove {
-  from { background-position: 0% 50%; }
-  to { background-position: 220% 50%; }
+  from { transform: translateX(0); }
+  to { transform: translateX(-40%); }
 }
 
 @keyframes chartBarLift {
@@ -2646,11 +2607,6 @@ p {
 @keyframes destinationPulse {
   0%, 100% { box-shadow: 0 0 0 8px rgba(167, 139, 250, 0.14), 0 0 20px rgba(167, 139, 250, 0.8); }
   50% { box-shadow: 0 0 0 18px rgba(167, 139, 250, 0), 0 0 30px rgba(167, 139, 250, 1); }
-}
-
-@keyframes signalPulse {
-  from { transform: scale(0.76); opacity: 0.68; }
-  to { transform: scale(1.38); opacity: 0; }
 }
 
 @keyframes techUnderline {
@@ -3587,8 +3543,7 @@ footer span {
     width: 116px;
   }
 
-  .chat-workflow span,
-  .ble-metrics span {
+  .chat-workflow span {
     padding: 8px 10px;
     font-size: 0.68rem;
   }
@@ -3605,26 +3560,6 @@ footer span {
     bottom: 44px;
     width: 96px;
     padding: 11px;
-  }
-
-  .beacon-device {
-    top: 70px;
-    left: 38px;
-    width: 98px;
-    height: 126px;
-  }
-
-  .signal-ring {
-    top: 50px;
-    left: 18px;
-    width: 150px;
-    height: 150px;
-  }
-
-  .ble-metrics {
-    top: 62px;
-    right: 18px;
-    width: 142px;
   }
 
   .kpi-row {
@@ -4099,6 +4034,16 @@ footer span {
     padding-top: 36px;
     font-size: 0.86rem;
   }
+}
+
+/* Decorative animations pause while their region is off-screen (motionObserver in App.jsx). */
+.motion-paused,
+.motion-paused::before,
+.motion-paused::after,
+.motion-paused *,
+.motion-paused *::before,
+.motion-paused *::after {
+  animation-play-state: paused !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
