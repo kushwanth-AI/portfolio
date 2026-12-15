@@ -5,7 +5,12 @@ const BLOB_DEFS = [
   { rx: 0.86, ry: 0.18, speed: 0.00041, phase: 1.9, color: [111, 211, 232] },
   { rx: 0.58, ry: 0.78, speed: 0.00033, phase: 3.2, color: [139, 124, 246] },
   { rx: 0.22, ry: 0.72, speed: 0.00024, phase: 5.1, color: [91, 141, 239] },
-]
+].map((b) => ({
+  ...b,
+  // Gradient stop colours never change: build the strings once instead of every frame.
+  inner: `rgba(${b.color.join(',')}, 0.068)`,
+  mid: `rgba(${b.color.join(',')}, 0.024)`,
+}))
 
 const DENSITY_CAP = 1.25 // soft gradients and faint 0.6px lines do not need full retina density
 const OVERSCAN = 0.3 // extra canvas above/below the viewport, as a fraction of viewport height
@@ -35,6 +40,10 @@ function MouseGlowBackground() {
     let canvasH = 0
     let dpr = 1
     let offsetY = -1
+    // Section position in document coordinates and the last scroll position, kept up to date by
+    // resize/scroll events, so the per-frame window check never forces a synchronous layout.
+    let sectionTop = 0
+    let scrollTop = window.scrollY
     let frame = 0
     let scrollFrame = 0
     const staticTime = performance.now()
@@ -64,12 +73,18 @@ function MouseGlowBackground() {
       canvas.height = Math.round(canvasH * dpr)
       canvas.style.width = `${sectionW}px`
       canvas.style.height = `${canvasH}px`
+      measurePosition()
       offsetY = -1
+    }
+
+    function measurePosition() {
+      scrollTop = window.scrollY
+      sectionTop = section.getBoundingClientRect().top + scrollTop
     }
 
     // Moves the canvas window when the viewport is no longer fully covered. Returns true if moved.
     function updateWindow() {
-      const viewTop = -section.getBoundingClientRect().top
+      const viewTop = scrollTop - sectionTop
       const viewBottom = viewTop + window.innerHeight
       // Re-centre while at least half of the overscan is still left, so fast scrolls never expose an edge.
       const margin = window.innerHeight * OVERSCAN * 0.5
@@ -107,8 +122,8 @@ function MouseGlowBackground() {
         if (by + r < offsetY || by - r > offsetY + canvasH) return
 
         const g = ctx.createRadialGradient(bx, by, 0, bx, by, r)
-        g.addColorStop(0, `rgba(${b.color.join(',')}, 0.068)`)
-        g.addColorStop(0.52, `rgba(${b.color.join(',')}, 0.024)`)
+        g.addColorStop(0, b.inner)
+        g.addColorStop(0.52, b.mid)
         g.addColorStop(1, 'rgba(0,0,0,0)')
         ctx.fillStyle = g
         ctx.beginPath()
@@ -207,6 +222,7 @@ function MouseGlowBackground() {
     }
 
     function handleScroll() {
+      scrollTop = window.scrollY
       if (frame || scrollFrame || reduced || !inView) return
       scrollFrame = requestAnimationFrame(() => {
         scrollFrame = 0
@@ -245,8 +261,16 @@ function MouseGlowBackground() {
       if (!frame) drawStatic(true)
     }
 
+    // Content above the section changing height moves the section without resizing it; the
+    // document height changes with it, so re-read the cached position then.
+    function handleDocumentResize() {
+      measurePosition()
+      if (!frame) drawStatic(false)
+    }
+
     // Section size changes (ResizeObserver) and viewport height changes (window resize) both resize the canvas.
     const resizeObserver = new ResizeObserver(handleResize)
+    const documentObserver = new ResizeObserver(handleDocumentResize)
     const intersectionObserver = new IntersectionObserver((entries) => {
       inView = entries.some((entry) => entry.isIntersecting)
       refresh()
@@ -254,6 +278,7 @@ function MouseGlowBackground() {
 
     resize()
     resizeObserver.observe(section)
+    documentObserver.observe(document.body)
     intersectionObserver.observe(section)
     window.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('resize', handleResize)
@@ -265,6 +290,7 @@ function MouseGlowBackground() {
 
     return () => {
       resizeObserver.disconnect()
+      documentObserver.disconnect()
       intersectionObserver.disconnect()
       window.removeEventListener('scroll', handleScroll)
       window.removeEventListener('resize', handleResize)

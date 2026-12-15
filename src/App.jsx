@@ -1154,12 +1154,44 @@ function App() {
     const current = { x: 50, y: 50 }
     const size = { sectionWidth: 0, layerWidth: 0, layerHeight: 0 }
 
+    // Changing an inline transform every frame makes Chrome rebuild the compositing layers of the
+    // whole section each frame (profiled: ~25% of main-thread time while the pointer moves). Holding
+    // the same transforms in Web Animations keeps them on the compositor's fast path instead. The
+    // values are identical; browsers without setKeyframes fall back to the inline style.
+    const glowRest = 'translate3d(calc(-50% + 0.0px), -50%, 0)'
+    const spotRest = 'translate3d(0.0px, 0.0px, 0)'
+    const holdTransform = (element, transform) =>
+      typeof element.animate === 'function'
+        ? element.animate([{ transform }, { transform }], { duration: 1e9, fill: 'forwards' })
+        : null
+    const glowAnimation = holdTransform(glow, glowRest)
+    const spotAnimation = holdTransform(spot, spotRest)
+    const useAnimations = Boolean(glowAnimation?.effect?.setKeyframes && spotAnimation?.effect?.setKeyframes)
+    if (!useAnimations) {
+      glowAnimation?.cancel()
+      spotAnimation?.cancel()
+    }
+
+    function setTransform(element, animation, transform) {
+      if (useAnimations) animation.effect.setKeyframes([{ transform }, { transform }])
+      else element.style.transform = transform
+    }
+
     function applyCursor() {
       const glowX = ((current.x - 50) / 100) * size.sectionWidth
       const spotX = ((current.x - 50) / 100) * size.layerWidth
       const spotY = ((current.y - 50) / 100) * size.layerHeight
-      glow.style.transform = `translate3d(calc(-50% + ${glowX.toFixed(1)}px), -50%, 0)`
-      spot.style.transform = `translate3d(${spotX.toFixed(1)}px, ${spotY.toFixed(1)}px, 0)`
+      setTransform(glow, glowAnimation, `translate3d(calc(-50% + ${glowX.toFixed(1)}px), -50%, 0)`)
+      setTransform(spot, spotAnimation, `translate3d(${spotX.toFixed(1)}px, ${spotY.toFixed(1)}px, 0)`)
+    }
+
+    // Off-screen, the held animations have nothing to show: pause them (they keep their value).
+    function setAnimationsPlaying(playing) {
+      if (!useAnimations) return
+      for (const animation of [glowAnimation, spotAnimation]) {
+        if (playing && animation.playState === 'paused') animation.play()
+        else if (!playing && animation.playState === 'running') animation.pause()
+      }
     }
 
     function renderCursor() {
@@ -1178,12 +1210,14 @@ function App() {
     }
 
     function startCursor() {
+      if (documentVisible && inView) setAnimationsPlaying(true)
       if (!frame && documentVisible && inView) frame = requestAnimationFrame(renderCursor)
     }
 
     function stopCursor() {
       if (frame) cancelAnimationFrame(frame)
       frame = 0
+      setAnimationsPlaying(false)
     }
 
     function moveCursor(event) {
@@ -1217,6 +1251,8 @@ function App() {
       projectSection.removeEventListener('pointermove', moveCursor)
       document.removeEventListener('visibilitychange', toggleVisibility)
       stopCursor()
+      glowAnimation?.cancel()
+      spotAnimation?.cancel()
     }
   }, [])
 
