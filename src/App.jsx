@@ -19,14 +19,12 @@ import {
   Layers3,
   Mail,
   MapPin,
-  Navigation,
   Menu,
   Mic,
   MessageSquare,
   Moon,
   Palette,
   Quote,
-  Radio,
   Rocket,
   Search,
   Send,
@@ -383,21 +381,6 @@ const projects = [
       { icon: Search, title: 'Intelligent Retrieval', text: 'Semantic search across enterprise data sources' },
       { icon: BrainCircuit, title: 'AI Agent Ready', text: 'Built for autonomous AI agents' },
       { icon: Server, title: 'Vector Database', text: 'Stacked retrieval and embedding pipeline' },
-    ],
-  },
-  {
-    status: 'Completed',
-    company: 'Indoor Intelligence',
-    category: 'Location Intelligence POC',
-    title: 'Indoor Navigation & BLE Beacon POC',
-    description:
-      'Interactive indoor navigation and BLE beacon-based proximity tracking proof of concept with floor-level wayfinding, route guidance, animated location tracking, signal visualization, and location-aware operational flows for hospitals and enterprise spaces.',
-    stack: ['React', 'Indoor Maps', 'Wayfinding', 'BLE', 'Bluetooth', 'Realtime Tracking', 'Proximity', 'IoT', 'POC'],
-    visual: 'indoor',
-    features: [
-      { icon: Navigation, title: 'Route Guidance', text: 'Moving path, destination pulse, and floor-level context' },
-      { icon: Radio, title: 'BLE Proximity', text: 'Expanding beacon rings and realtime indoor tracking' },
-      { icon: MapPin, title: 'Location Intelligence', text: 'Combined wayfinding and proximity for enterprise spaces' },
     ],
   },
   {
@@ -833,26 +816,6 @@ function ProjectVisual({ type = 'agents' }) {
             <span><Users size={15} /> Family</span>
             <span><ClipboardList size={15} /> Desk</span>
             <span><Stethoscope size={15} /> Staff</span>
-          </div>
-        </>
-      )}
-
-      {type === 'indoor' && (
-        <>
-          <div className="floor-map">
-            <span className="map-room room-one" />
-            <span className="map-room room-two" />
-            <span className="map-room room-three" />
-            <i className="route-path" />
-            <i className="route-path route-path-glow" />
-            <span className="route-dot start-dot" />
-            <span className="route-dot destination-dot" />
-            <Navigation className="nav-arrow" size={34} />
-          </div>
-          <div className="nav-phone">
-            <strong>Floor 2</strong>
-            <small>20 m ahead</small>
-            <MapPin size={24} />
           </div>
         </>
       )}
