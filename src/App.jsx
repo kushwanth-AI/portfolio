@@ -1267,7 +1267,7 @@ function App() {
             description="Enterprise AI systems designed to simplify how users interact with data, knowledge, and enterprise platforms."
           />
           <div className="project-hero-wrap">
-            <InteractiveStripeVisualization themeKey={vizTheme} />
+            <InteractiveStripeVisualization themeKey={vizTheme} mode={theme} />
             <div className="project-workflow" aria-hidden="true">
               {['User', 'Apollo ARIA', 'LangGraph', 'MCP', 'FastAPI', 'Apollo Systems'].map((step) => (
                 <span key={step}>{step}</span>
