@@ -86,7 +86,7 @@ const technologies = [
 const SECTION_VISIBILITY = {
   blogs: false, // the three posts have no published articles yet
   testimonials: false, // sample names and placeholder feedback
-  gallery: false, // 9 of the 10 images are Unsplash stock photos captioned as personal moments
+  gallery: true, // local images in public/images/gallery (custom illustrations + profile photo)
 }
 
 const allNavItems = [
@@ -462,97 +462,113 @@ const testimonials = [
   },
 ]
 
+// Local gallery images live in public/images/gallery. The workspace image is a large PNG, so it
+// also ships as WebP (full size and 960w) for the srcset; the PNG stays as the fallback src.
+// Order matters: with grid-auto-flow: dense, tall + wide + medium tiles pack into even bands.
+// position = object-position focal point, so cover-cropping keeps each image's key subject.
 const galleryItems = [
   {
-    title: 'AI Workspace',
-    caption: 'Daily setup for planning agent workflows, APIs, and product notes.',
-    category: 'Workspace',
-    size: 'tile-tall',
-    image: 'https://images.unsplash.com/photo-1497366754035-f200968a6e72?auto=format&fit=crop&w=900&q=80',
-    width: 900,
-    height: 601,
-  },
-  {
-    title: 'Model Experiments',
-    caption: 'Prompt tests, retrieval checks, and evaluation passes.',
-    category: 'Projects',
-    size: 'tile-wide',
-    image: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1000&q=80',
-    width: 1000,
-    height: 667,
-  },
-  {
-    title: 'Healthcare AI Build',
-    caption: 'Conversational healthcare automation and patient journey systems.',
-    category: 'Projects',
-    size: 'tile-large',
-    image: 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1000&q=80',
-    width: 1000,
-    height: 667,
-  },
-  {
     title: 'Kushwanth',
-    caption: 'Personal portfolio photo placeholder.',
+    caption: 'Kushwanth Yantrapati, AI Solutions Engineer.',
     category: 'Workspace',
     size: 'tile-tall',
     image: kushwanthPhoto896,
     srcSet: `${kushwanthPhoto640} 640w, ${kushwanthPhoto896} 896w`,
+    alt: 'Portrait of Kushwanth Yantrapati',
     width: 896,
     height: 1152,
   },
   {
-    title: 'Backend Notes',
-    caption: 'FastAPI architecture, service boundaries, and integration planning.',
+    title: 'AI Engineering Workspace',
+    caption: 'Illustrative scene of an AI development setup: agent code, a RAG architecture diagram and analytics.',
     category: 'Workspace',
-    size: 'tile-medium',
-    image: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=900&q=80',
-    width: 900,
-    height: 601,
-  },
-  {
-    title: 'Analytics Dashboard',
-    caption: 'Data stories, reporting flows, and insight reviews.',
-    category: 'Projects',
     size: 'tile-wide',
-    image: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1000&q=80',
-    width: 1000,
-    height: 667,
+    image: '/images/gallery/ai-engineering-workspace.png',
+    srcSet: '/images/gallery/ai-engineering-workspace-960.webp 960w, /images/gallery/ai-engineering-workspace.webp 1672w',
+    alt: 'Illustration of a dual-monitor desk at night showing Python agent code and an AI agent architecture diagram',
+    position: 'center 45%',
+    width: 1672,
+    height: 941,
   },
   {
-    title: 'Learning Milestone',
-    caption: 'Certification and continuous learning highlights.',
+    title: 'Continuous Learning & Development',
+    caption: 'Ongoing study in LLM applications, RAG, agentic AI, system design and data engineering.',
     category: 'Certifications',
     size: 'tile-medium',
-    image: 'https://images.unsplash.com/photo-1523580846011-d3a5bc25702b?auto=format&fit=crop&w=900&q=80',
-    width: 900,
-    height: 600,
+    image: '/images/gallery/learning-certifications.jpg',
+    alt: 'Illustration of a desk with a stack of books on LLM applications, RAG systems, agentic AI, system design and data engineering',
+    position: '0% center',
+    width: 766,
+    height: 374,
   },
   {
-    title: 'Team Collaboration',
-    caption: 'Sprint planning, demos, and stakeholder discussions.',
-    category: 'Events',
-    size: 'tile-large',
-    image: 'https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1000&q=80',
-    width: 1000,
-    height: 750,
+    title: 'Hey Apollo — Multilingual Voice AI',
+    caption: 'Concept artwork for a multilingual voice-based hospital service request application. Not an app screenshot.',
+    category: 'Projects',
+    size: 'tile-wide',
+    image: '/images/gallery/hey-apollo-voice-ai.jpg',
+    alt: 'Concept illustration of a studio microphone with voice waveforms and translation icons, titled Hey Apollo',
+    position: '75% center',
+    mobilePosition: '31% center',
+    width: 766,
+    height: 333,
   },
   {
-    title: 'Code Review',
-    caption: 'Quality checks before shipping production-ready AI features.',
+    title: 'Elixir — Elderly-Care Platform',
+    caption: 'Concept artwork for an enterprise elderly-care management platform. Not an app screenshot.',
     category: 'Projects',
     size: 'tile-medium',
-    image: 'https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&fit=crop&w=900&q=80',
-    width: 900,
-    height: 600,
+    image: '/images/gallery/elixir-healthcare-platform.jpg',
+    alt: 'Concept illustration of a caregiver with an elderly resident in a wheelchair, beside Elixir platform module icons',
+    position: '0% center',
+    width: 766,
+    height: 333,
   },
   {
-    title: 'Conference Moment',
-    caption: 'Learning from builders and exploring new AI product ideas.',
+    title: 'RAG & Knowledge Systems',
+    caption: 'Illustration of a retrieval-augmented generation flow: documents, embeddings, vector search and an LLM.',
+    category: 'Projects',
+    size: 'tile-wide',
+    image: '/images/gallery/rag-knowledge-systems.jpg',
+    alt: 'Illustration of documents flowing through a vector database stack into an LLM, labelled Retrieval Augmented Generation',
+    position: '100% center',
+    width: 766,
+    height: 305,
+  },
+  {
+    title: 'SQL & Data Engineering',
+    caption: 'Illustrative SQL and PostgreSQL work: querying, data processing and analytics.',
+    category: 'Projects',
+    size: 'tile-wide',
+    image: '/images/gallery/sql-data-engineering.jpg',
+    alt: 'Illustration of a laptop showing a SQL query next to a list of SQL, PostgreSQL, data processing and analytics',
+    position: '93% center',
+    mobilePosition: '100% center',
+    width: 766,
+    height: 305,
+  },
+  {
+    title: 'Asset Monitoring System',
+    caption: 'Concept dashboard for real-time asset health monitoring and alerting. Figures shown are illustrative.',
+    category: 'Projects',
+    size: 'tile-wide',
+    image: '/images/gallery/asset-monitoring-system.jpg',
+    alt: 'Concept illustration of a laptop showing an asset monitoring dashboard with health, asset and alert panels',
+    position: '100% center',
+    width: 766,
+    height: 374,
+  },
+  {
+    title: 'Engineering Collaboration',
+    caption: 'Illustrative team space for planning, design reviews and build workflows.',
     category: 'Events',
     size: 'tile-wide',
-    image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=1000&q=80',
-    width: 1000,
-    height: 667,
+    image: '/images/gallery/engineering-collaboration.jpg',
+    alt: 'Illustration of a meeting room with laptops on a table and a whiteboard showing a design, build, test, deploy flow',
+    position: '0% center',
+    mobilePosition: '100% center',
+    width: 722,
+    height: 270,
   },
 ]
 
@@ -718,27 +734,34 @@ function gallerySizes(item) {
   return `(max-width: 620px) ${mobile}px, (max-width: 880px) ${tablet}px, ${desktop}px`
 }
 
-// Smaller Unsplash renditions (same photo and framing, w= only) up to the width used today, so no
-// screen ever gets a lower-resolution image than before; 1x screens can pick a smaller file.
+// Explicit srcSet when an item has one; remote (Unsplash-style w=) URLs get smaller renditions up to
+// the full width; single local files get none (there is only one size to choose from).
 function gallerySrcSet(item) {
   if (item.srcSet) return item.srcSet
+  if (!/^https?:/.test(item.image)) return undefined
   return [...GALLERY_STEP_WIDTHS.filter((w) => w < item.width), item.width]
     .map((w) => `${item.image.replace(/([?&])w=\d+/, `$1w=${w}`)} ${w}w`)
     .join(', ')
 }
 
 function GalleryCard({ item }) {
+  const srcSet = gallerySrcSet(item)
   return (
     <article className={`gallery-card reveal ${item.size}`}>
       <img
         src={item.image}
-        srcSet={gallerySrcSet(item)}
-        sizes={gallerySizes(item)}
+        srcSet={srcSet}
+        sizes={srcSet ? gallerySizes(item) : undefined}
         width={item.width}
         height={item.height}
         loading="lazy"
         decoding="async"
-        alt={item.title}
+        alt={item.alt || item.title}
+        style={
+          item.position || item.mobilePosition
+            ? { '--focus': item.position, '--focus-sm': item.mobilePosition }
+            : undefined
+        }
       />
       <div className="gallery-content">
         <span>{item.category}</span>

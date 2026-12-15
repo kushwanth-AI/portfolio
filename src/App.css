@@ -3157,6 +3157,7 @@ p {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--focus, 50% 50%);
   transition: transform 0.6s var(--ease);
 }
 
@@ -4133,6 +4134,16 @@ footer span {
   .tile-medium {
     grid-column: span 1;
     grid-row: span 4;
+  }
+
+  /* Panoramic images in a single column: a shorter tile crops less of their width. */
+  .gallery-card.tile-wide {
+    grid-row: span 3;
+  }
+
+  /* Per-image focal point for the single-column layout, falling back to the desktop one. */
+  .gallery-card img {
+    object-position: var(--focus-sm, var(--focus, 50% 50%));
   }
 }
 
