@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { VIZ_THEMES } from './vizThemes'
 
 /*
- * Featured Projects visual: a radial AI-network on a warm cream field (deep ink in dark mode).
+ * Featured Projects visual: a radial AI-network on a deep graphite field (warm cream in light mode).
  * Particles sit on a seeded radial layout around a central hub, linked to their nearest
  * neighbours and towards the hub. The cursor gently pushes nearby particles aside; everything
  * eases back when it leaves. Colours come from the selected visualization theme's swatches.
@@ -159,15 +159,15 @@ function createPalette(ctx, theme, mode, dpr, cx, cy, w, h) {
   const [hr, hg, hb] = hexToRgb(theme.swatches[0])
   const hubR = Math.min(w, h) * 0.34
   const hubGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, hubR)
-  hubGlow.addColorStop(0, `rgba(${hr},${hg},${hb},${dark ? 0.3 : 0.16})`)
-  hubGlow.addColorStop(0.35, `rgba(${hr},${hg},${hb},${dark ? 0.1 : 0.06})`)
+  hubGlow.addColorStop(0, `rgba(${hr},${hg},${hb},${dark ? 0.24 : 0.16})`)
+  hubGlow.addColorStop(0.35, `rgba(${hr},${hg},${hb},${dark ? 0.08 : 0.06})`)
   hubGlow.addColorStop(1, `rgba(${hr},${hg},${hb},0)`)
   const spriteR = 14 * dpr
   return {
     theme, mode, dpr, colors,
     stroke: colors.map((c) => `rgb(${c})`),
     hubGlow, hubR,
-    sprites: colors.map((c) => createGlowSprite(c, spriteR, dark ? 0.55 : 0.38)),
+    sprites: colors.map((c) => createGlowSprite(c, spriteR, dark ? 0.42 : 0.38)),
     spriteR,
     lineAlpha: dark ? 0.34 : 0.26,
     coreColor: dark ? 'rgba(236,240,255,0.95)' : 'rgba(255,255,255,0.95)',

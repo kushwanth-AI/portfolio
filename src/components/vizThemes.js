@@ -3,9 +3,10 @@
 export const VIZ_THEMES = {
   stripe: {
     label: 'Stripe Blue',
-    swatches: ['#635BFF', '#7C3AED', '#EC4899'],
-    palette: [[99,91,255],[124,58,237],[236,72,153],[245,158,11],[0,212,255],[56,189,248]],
-    halos: [[99,91,255],[0,212,255],[236,72,153]],
+    // Default theme: indigo core, violet mid-field, soft cyan outer filaments.
+    swatches: ['#635BFF', '#8B7CF6', '#5CC8E6'],
+    palette: [[99,91,255],[139,124,246],[92,200,230],[91,141,239],[111,211,232],[56,189,248]],
+    halos: [[99,91,255],[92,200,230],[139,124,246]],
     core: [99,91,255],
   },
   ocean: {

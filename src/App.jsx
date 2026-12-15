@@ -4,7 +4,10 @@ import {
   BarChart3,
   BrainCircuit,
   BriefcaseBusiness,
+  Building2,
   CalendarDays,
+  ChevronDown,
+  ClipboardList,
   Code2,
   Cloud,
   Database,
@@ -12,11 +15,13 @@ import {
   FileText,
   GraduationCap,
   HeartPulse,
+  Languages,
   Layers3,
   Mail,
   MapPin,
   Navigation,
   Menu,
+  Mic,
   MessageSquare,
   Moon,
   Palette,
@@ -27,9 +32,11 @@ import {
   Send,
   Server,
   ShieldCheck,
+  Stethoscope,
   Sparkles,
   Sun,
   TerminalSquare,
+  UserRound,
   Users,
   X,
 } from 'lucide-react'
@@ -76,7 +83,15 @@ const technologies = [
   { name: 'Redis', Icon: SiRedis, color: '#DC382D' },
 ]
 
-const navItems = [
+// Sections temporarily hidden until genuine content exists. Their data, components and markup are
+// all kept below: set a flag back to true to restore the section and its navigation link together.
+const SECTION_VISIBILITY = {
+  blogs: false, // the three posts have no published articles yet
+  testimonials: false, // sample names and placeholder feedback
+  gallery: false, // 9 of the 10 images are Unsplash stock photos captioned as personal moments
+}
+
+const allNavItems = [
   { label: 'About', href: '#about' },
   { label: 'Skills', href: '#skills' },
   { label: 'Projects', href: '#projects' },
@@ -86,6 +101,9 @@ const navItems = [
   { label: 'Experience', href: '#experience' },
   { label: 'Contact', href: '#contact' },
 ]
+
+// Navigation only links to sections that are rendered, so no link can point at a hidden section.
+const navItems = allNavItems.filter((item) => SECTION_VISIBILITY[item.href.slice(1)] !== false)
 
 const highlights = [
   {
@@ -153,25 +171,187 @@ const skills = [
   },
 ]
 
+// Projects grouped under an organization render as one block above the general project grid.
+// Copy here is deliberately scoped: team vs. personal responsibility is stated explicitly.
+const ahllGroup = {
+  name: 'Apollo Health & Lifestyle Limited',
+  shortName: 'AHLL',
+  projects: [
+    {
+      id: 'hey-apollo',
+      status: 'In Progress',
+      statusTone: 'in-progress',
+      category: 'Healthcare · Enterprise AI · Voice AI',
+      title: 'Hey Apollo — Multilingual Voice-Based Hospital Service Request Application',
+      description:
+        'A multilingual voice application that lets hospital inpatients raise non-clinical service requests such as food, housekeeping, maintenance and linen simply by speaking. Patients say “Hey Apollo”, and the application records the request, transcribes it in English, Hindi, Telugu, Tamil, Kannada or Malayalam, understands one or more requests from a single utterance, applies clinical safety checks, routes valid requests to Apollo’s hospital ticketing systems and replies with a localised voice response.',
+      statusNote:
+        'Core voice, AI and hospital-integration workflows have been developed and integrated with the hospital UAT environment. Production hardening and remaining application integration work are ongoing.',
+      stack: ['Flutter', 'Picovoice Porcupine', 'Python', 'FastAPI', 'OpenAI', 'Sarvam AI', 'Whisper', 'Embeddings', 'Vector Search', 'PostgreSQL', 'SQLAlchemy', 'Redis', 'Docker', 'Langfuse'],
+      visual: 'voice',
+      features: [
+        { icon: Languages, title: 'Six Languages', text: 'Multilingual voice interactions with language-aware speech recognition' },
+        { icon: BrainCircuit, title: 'Multi-Request AI', text: 'Several service requests understood from a single utterance' },
+        { icon: ShieldCheck, title: 'Clinical Safety', text: 'Clinical concerns kept out of routine service tickets' },
+      ],
+      details: {
+        intro:
+          'Hey Apollo is one integrated application: an Android Flutter app with on-device Picovoice Porcupine wake-word detection, connected to a Python FastAPI service layer that handles multilingual speech recognition, AI intent understanding, healthcare safety checks and hospital service request routing. Porcupine only detects the wake word; speech recognition and intent understanding happen after the recording is captured.',
+        workflowTitle: 'End-to-end application workflow',
+        workflow: [
+          { title: 'Wake-word detection', text: 'Picovoice Porcupine detects “Hey Apollo” or “Ok Apollo” on the device.' },
+          { title: 'Voice recording', text: 'The app captures 16 kHz mono WAV audio; amplitude-based voice activity detection identifies when the patient stops speaking.' },
+          { title: 'Multilingual speech recognition', text: 'Sarvam AI or OpenAI Whisper is selected by language, returning the transcript and detected language.' },
+          { title: 'AI intent understanding', text: 'Hybrid semantic intent classification extracts one or more service requests from the utterance.' },
+          { title: 'Healthcare safety checks', text: 'Clinical concerns are detected and handled with a safety response instead of a routine ticket.' },
+          { title: 'Service request routing', text: 'Validated requests are mapped to hospital departments and raised through Apollo’s hospital ticketing APIs.' },
+          { title: 'Request outcome', text: 'The outcome and a localised response are returned to the app.' },
+          { title: 'Localised voice response', text: 'The app shows the ticket details and plays the reply through text-to-speech in the patient’s language.' },
+          { title: 'Ready for the next request', text: 'Wake-word listening resumes once the interaction completes.' },
+        ],
+        sections: [
+          {
+            title: 'Wake word & voice capture',
+            items: [
+              'Android Flutter app with the porcupine_flutter package and native Android Porcupine integration',
+              'Custom keyword models for “Hey Apollo” and “Ok Apollo”',
+              'On-device wake-word detection, in-app and through an optional Android foreground service',
+              '16 kHz mono recording with amplitude-based voice activity detection',
+            ],
+          },
+          {
+            title: 'Speech processing',
+            items: [
+              'Sarvam AI speech-to-text and OpenAI Whisper',
+              'Automatic language identification',
+              'Language-aware provider routing',
+              'Sarvam AI and OpenAI text-to-speech',
+            ],
+          },
+          {
+            title: 'AI intent understanding',
+            items: [
+              'Hybrid semantic intent classification using deterministic phrase matching, embedding-based vector retrieval and LLM fallback',
+              'OpenAI text-embedding-3-small for semantic retrieval; OpenAI chat models for classification fallback',
+              'Retrieval-augmented shortlist grounds the classifier in a curated hospital service-task catalogue',
+              'Multi-intent extraction with department and sub-department validation',
+              'Confidence-based clarification handling',
+            ],
+          },
+          {
+            title: 'Healthcare safety',
+            items: [
+              'Clinical concern detection and clinical safety guardrails',
+              'Clinical concerns are not processed as routine service tickets',
+              'Localised safety responses',
+            ],
+          },
+          {
+            title: 'Hospital integration',
+            items: [
+              'Apollo hospital ticketing APIs for request creation and status retrieval',
+              'Idempotency and duplicate prevention',
+              'Safe retry handling and failure reconciliation',
+              'Offline replay support',
+            ],
+          },
+          {
+            title: 'APIs & platform',
+            items: [
+              'Python 3.12 and FastAPI with versioned REST APIs',
+              'Pydantic request validation',
+              'Authentication and session management',
+              'Standardised JSON response and error envelopes with request ID tracking',
+              'Documented API contracts for the app',
+            ],
+          },
+          {
+            title: 'Data & reliability',
+            items: [
+              'PostgreSQL, SQLAlchemy and Alembic',
+              'Redis',
+              'Structured logging with PII redaction',
+              'Langfuse AI observability',
+            ],
+          },
+          {
+            title: 'Operations',
+            items: [
+              'React operations console',
+              'Docker and Nginx',
+              'Pytest and Locust load testing',
+            ],
+          },
+        ],
+      },
+    },
+    {
+      id: 'elixir',
+      status: 'Previous Project',
+      statusTone: 'previous',
+      category: 'Healthcare Technology · Enterprise Software',
+      title: 'Elixir — Enterprise Elderly-Care Management Platform',
+      description:
+        'Contributed to Elixir, a multi-facility elderly-care management platform that digitises resident admissions, room allocation, clinical records, medication management, inventory, care requests, family communication and billing operations.',
+      scope: [
+        { label: 'Role', text: 'Contributor to a multi-portal platform' },
+      ],
+      stack: ['TypeScript', 'Next.js', 'React', 'Node.js', 'Python', 'FastAPI', 'NestJS', 'MySQL', 'Prisma', 'Redis', 'Docker', 'AWS'],
+      visual: 'eldercare',
+      features: [
+        { icon: Users, title: 'Four Portals', text: 'Resident, family, admin/desk and staff/caretaker' },
+        { icon: Stethoscope, title: 'Clinical Records', text: 'EMR, consultations, vitals and medication' },
+        { icon: ClipboardList, title: 'Facility Operations', text: 'Care requests, inventory, billing and reporting' },
+      ],
+      details: {
+        intro:
+          'Elixir is an enterprise healthcare management platform for assisted-living and elderly-care facilities. Its architecture includes a TypeScript and Next.js monorepo, a shared MySQL data layer, a Python FastAPI AI worker and an auxiliary NestJS gateway.',
+        sections: [
+          {
+            title: 'Role-based portals',
+            items: ['Resident portal', 'Family portal', 'Admin/Desk portal', 'Staff/Caretaker portal'],
+          },
+          {
+            title: 'Residents & clinical care',
+            items: [
+              'Resident admission and room/bed allocation',
+              'Electronic Medical Records (EMR)',
+              'Clinical consultations, vitals and medication records',
+              'Voice-assisted clinical dictation and AI-supported workflows',
+            ],
+          },
+          {
+            title: 'Care operations',
+            items: [
+              'Care requests, tasks and emergency workflows',
+              'Staff assignment and request routing',
+              'Inventory and pharmacy stock management',
+              'Family communication and visitor management',
+            ],
+          },
+          {
+            title: 'Administration & billing',
+            items: [
+              'GST invoicing, payments and resident billing',
+              'Multi-facility administration and reporting',
+              'Apollo Care Console integration through SSO and APIs',
+            ],
+          },
+        ],
+        stackGroups: [
+          { label: 'Apps & monorepo', items: ['TypeScript', 'Next.js', 'React', 'Turborepo', 'pnpm'] },
+          { label: 'Services', items: ['Node.js', 'Python', 'FastAPI', 'NestJS', 'Redis', 'BullMQ'] },
+          { label: 'Data', items: ['MySQL', 'Prisma'] },
+          { label: 'AI & voice', items: ['OpenAI', 'Anthropic Claude', 'Google Gemini', 'Sarvam AI', 'Whisper', 'ElevenLabs'] },
+          { label: 'Infrastructure & CI', items: ['Docker', 'Docker Compose', 'AWS S3', 'AWS ECR', 'Nginx', 'GitHub Actions', 'Jenkins'] },
+          { label: 'Testing', items: ['Vitest', 'pytest'] },
+        ],
+      },
+    },
+  ],
+}
+
 const projects = [
-  {
-    status: 'Active',
-    statusBadge: 'Live',
-    company: 'Apollo Health and Lifestyle Limited',
-    category: 'Enterprise Healthcare AI',
-    featured: true,
-    title: 'Apollo ARIA - AI-Powered Multi-Agent Healthcare Assistant | Apollo Hospitals',
-    description:
-      'Developing a production-grade multi-agent AI healthcare assistant for Apollo Hospitals managing the complete patient journey - from symptom understanding and doctor discovery to appointment booking, diagnostics, invoice generation, and payment processing. Architected a modular LangGraph orchestration layer with dedicated agents for intent parsing, RAG retrieval, doctor search, booking, memory management, queue workflows, and hospital guidance systems. Powered by GPT-4 with session-based conversational memory, QdrantDB RAG pipelines, OCR-based medical report analysis, and Sarvam AI multilingual voice interactions across English, Telugu, Hindi, Tamil, and Kannada.',
-    stack: ['Live Project', 'Production AI', 'Multi-Agent AI', 'Healthcare AI', 'LangGraph', 'GPT-4', 'Apollo Hospitals', 'FastAPI', 'QdrantDB', 'Redis', 'PostgreSQL', 'Sarvam AI', 'React.js', 'Razorpay'],
-    lines: ['w-92', 'w-88', 'w-78'],
-    visual: 'healthcare',
-    features: [
-      { icon: BrainCircuit, title: 'Multi-Agent Flow', text: 'Intent, booking, retrieval, and payment orchestration' },
-      { icon: ShieldCheck, title: 'Healthcare Ready', text: 'Secure workflow layer for patient journeys' },
-      { icon: Rocket, title: 'Production System', text: 'Live APIs, queues, memory, and automations' },
-    ],
-  },
   {
     status: 'Completed',
     statusBadge: 'Completed',
@@ -402,13 +582,13 @@ const experiences = [
     type: 'Present',
     period: 'Apr 2026 - Present',
     location: 'Greater Hyderabad Area - Hybrid',
-    project: 'Apollo ARIA - AI-Powered Multi-Agent Healthcare Assistant',
+    project: 'Hey Apollo · Elixir',
     achievements: [
-      'Developing a production-grade multi-agent AI healthcare assistant for Apollo Hospitals managing the complete patient journey - from symptom understanding and doctor discovery to appointment booking, diagnostics, invoice generation, and payment processing.',
-      'Architected a modular LangGraph orchestration layer with dedicated agents for intent parsing, RAG retrieval, doctor search, booking, memory management, queue workflows, and hospital guidance systems.',
-      'Powered by GPT-4 with session-based conversational memory, QdrantDB RAG pipelines for real-time service/pricing retrieval, OCR-based medical report analysis with AI-generated summaries, and Sarvam AI multilingual voice interactions across English, Telugu, Hindi, Tamil, and Kannada.',
-      'Integrated deeply with Apollo UAT APIs for live patient lookup, family profile matching, real-time doctor discovery, slot management, booking workflows, WhatsApp/email automation, arrival detection, and live queue workflows.',
-      'Built scalable backend architecture using FastAPI, Redis, PostgreSQL, LangGraph, realtime WebSocket orchestration, SQLAlchemy, Razorpay, Twilio, and SendGrid.',
+      'Working on Hey Apollo, a multilingual voice-based hospital service request application that lets inpatients raise non-clinical service requests by voice in English, Hindi, Telugu, Tamil, Kannada and Malayalam.',
+      'The application uses Picovoice Porcupine for on-device wake-word detection, Sarvam AI and OpenAI Whisper for multilingual speech recognition, and Sarvam AI and OpenAI text-to-speech for localised voice responses.',
+      'AI-powered intent understanding combines deterministic phrase matching, embedding-based vector retrieval and LLM fallback to handle multiple requests from a single utterance, with clinical safety checks that keep clinical concerns out of routine service tickets.',
+      'Validated requests are integrated with Apollo hospital service request APIs, with idempotency and safe retry handling. Core workflows are integrated with the hospital UAT environment; production hardening is ongoing.',
+      'Contributed to Elixir, an enterprise elderly-care management platform with resident, family, admin/desk and staff/caretaker portals covering resident and clinical care workflows, care operations, administration and billing.',
     ],
   },
   {
@@ -619,6 +799,44 @@ function ProjectVisual({ type = 'agents' }) {
         </>
       )}
 
+      {type === 'voice' && (
+        <>
+          <div className="hospital-scene">
+            <span className="hospital-bed" />
+            <span className="hospital-window" />
+            <span className="hospital-cross"><HeartPulse size={22} /></span>
+          </div>
+          <div className="assistant-avatar">
+            <Mic size={40} />
+          </div>
+          <div className="chat-workflow">
+            <span>“Hey Apollo”</span>
+            <span>Transcribe</span>
+            <span>Ticket</span>
+          </div>
+          <div className="medical-ui-float">
+            <span><Languages size={14} /> 6 languages</span>
+            <span><ShieldCheck size={14} /> Safety check</span>
+          </div>
+        </>
+      )}
+
+      {type === 'eldercare' && (
+        <>
+          <div className="hospital-scene">
+            <span className="hospital-window" />
+            <span className="hospital-bed" />
+            <span className="hospital-cross"><Building2 size={22} /></span>
+          </div>
+          <div className="portal-grid">
+            <span><UserRound size={15} /> Resident</span>
+            <span><Users size={15} /> Family</span>
+            <span><ClipboardList size={15} /> Desk</span>
+            <span><Stethoscope size={15} /> Staff</span>
+          </div>
+        </>
+      )}
+
       {type === 'indoor' && (
         <>
           <div className="floor-map">
@@ -763,6 +981,73 @@ function FeatureStrip({ features = [] }) {
         </div>
       ))}
     </div>
+  )
+}
+
+function StackGroups({ groups }) {
+  return (
+    <div className="stack-groups">
+      {groups.map((group) => (
+        <div className="stack-group" key={group.label}>
+          <span className="stack-group-label">{group.label}</span>
+          <div className="tag-list">
+            {group.items.map((item) => <Tag key={item}>{item}</Tag>)}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ProjectDetails({ project }) {
+  const { details } = project
+  if (!details) return null
+
+  return (
+    <details className="project-details">
+      <summary>
+        <span>Technical details</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </summary>
+      <div className="project-details-body">
+        <p className="project-details-intro">{details.intro}</p>
+
+        {details.workflow && (
+          <div className="details-block">
+            <h4>{details.workflowTitle}</h4>
+            <ol className="voice-flow">
+              {details.workflow.map((step) => (
+                <li key={step.title}>
+                  <div>
+                    <strong>{step.title}</strong>
+                    <span>{step.text}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        <div className="details-grid">
+          {details.sections.map((section) => (
+            <div className="details-panel" key={section.title}>
+              <h4>{section.title}</h4>
+              {section.note && <p className="details-note">{section.note}</p>}
+              <ul>
+                {section.items.map((item) => <li key={item}>{item}</li>)}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        {details.stackGroups && (
+          <div className="details-block">
+            <h4>Technology stack</h4>
+            <StackGroups groups={details.stackGroups} />
+          </div>
+        )}
+      </div>
+    </details>
   )
 }
 
@@ -1101,22 +1386,22 @@ function App() {
               <div className="dashboard-card">
                 <div className="dashboard-top">
                   <div>
-                    <span className="dashboard-kicker">ARIA Operations</span>
-                    <strong>Patient Journey Console</strong>
+                    <span className="dashboard-kicker">Healthcare AI Operations</span>
+                    <strong>Service Request Console</strong>
                   </div>
                   <span className="live-badge">Live</span>
                 </div>
 
                 <div className="metric-grid">
                   <div className="metric-card main-metric">
-                    <span>Agent Workflows</span>
-                    <strong>15+</strong>
-                    <small>+31.8% this sprint</small>
+                    <span>Voice AI</span>
+                    <strong className="metric-word">Multilingual</strong>
+                    <small>Speech-to-text &amp; voice replies</small>
                   </div>
                   <div className="metric-card">
-                    <span>RAG accuracy</span>
-                    <strong>94%</strong>
-                    <small>Qdrant + GPT-4</small>
+                    <span>Intent AI</span>
+                    <strong className="metric-word">Hybrid</strong>
+                    <small>Phrases, vectors, LLM</small>
                   </div>
                 </div>
 
@@ -1131,7 +1416,7 @@ function App() {
                 </div>
 
                 <div className="workflow-list">
-                  {['Symptom understanding', 'Doctor discovery', 'Booking workflow'].map((item) => (
+                  {['Wake-word detection', 'Intent understanding', 'Request routing'].map((item) => (
                     <div className="workflow-item" key={item}>
                       <span />
                       <p>{item}</p>
@@ -1150,12 +1435,12 @@ function App() {
                   </span>
                 </div>
                 <div className="checkout-line">
-                  <span>LangGraph agents</span>
-                  <strong>12</strong>
+                  <span>Focus</span>
+                  <strong>Healthcare AI</strong>
                 </div>
                 <div className="checkout-line">
-                  <span>APIs shipped</span>
-                  <strong>25+</strong>
+                  <span>Stack</span>
+                  <strong>Python · FastAPI</strong>
                 </div>
                 <a href="#contact">Contact</a>
               </div>
@@ -1163,7 +1448,7 @@ function App() {
               <div className="terminal-card">
                 <div className="terminal-dots"><span /><span /><span /></div>
                 <code>agent.invoke({'{'}workflow: 'healthcare'{'}'})</code>
-                <p>routing {'->'} retrieval {'->'} booking {'->'} payment</p>
+                <p>wake word {'->'} transcribe {'->'} intent {'->'} ticket</p>
               </div>
             </div>
           </div>
@@ -1204,7 +1489,7 @@ function App() {
                 </div>
               </div>
               <p>
-                AI Solutions Engineer specializing in Generative AI, Multi-Agent Systems, and Enterprise AI Platforms. Currently working at Apollo Health and Lifestyle Limited (AHLL), developing Apollo ARIA - a production-grade AI-powered healthcare assistant for Apollo Hospitals that streamlines the complete patient journey through intelligent automation, conversational AI, realtime appointment orchestration, multilingual voice interactions, and enterprise healthcare workflows.
+                AI Solutions Engineer specializing in Generative AI, Multi-Agent Systems, and Enterprise AI Platforms. Currently working at Apollo Health and Lifestyle Limited (AHLL) on healthcare applications, including Hey Apollo - a multilingual voice-based hospital service request application that understands patient requests, applies clinical safety checks, and integrates with hospital service systems - and previously contributed to Elixir, an enterprise elderly-care management platform.
               </p>
               <p>
                 Experienced in building scalable AI architectures using Python, FastAPI, LangGraph, GPT-4, Redis, PostgreSQL, vector databases, and modern AI frameworks. Passionate about designing enterprise-grade AI systems that combine RAG pipelines, intelligent agents, realtime APIs, and workflow automation to solve complex operational challenges and deliver impactful real-world AI products.
@@ -1269,7 +1554,7 @@ function App() {
           <div className="project-hero-wrap">
             <InteractiveStripeVisualization themeKey={vizTheme} mode={theme} />
             <div className="project-workflow" aria-hidden="true">
-              {['User', 'Apollo ARIA', 'LangGraph', 'MCP', 'FastAPI', 'Apollo Systems'].map((step) => (
+              {['Wake Word', 'Speech-to-Text', 'Intent AI', 'Safety Rules', 'FastAPI', 'Hospital APIs'].map((step) => (
                 <span key={step}>{step}</span>
               ))}
             </div>
@@ -1308,6 +1593,62 @@ function App() {
               )}
             </div>
           </div>
+          <div className="org-group">
+            <header className="org-header reveal">
+              <span className="org-mark" aria-hidden="true"><Building2 size={22} /></span>
+              <div className="org-heading">
+                <span className="org-eyebrow">Organization</span>
+                <h3>{ahllGroup.name} <span>({ahllGroup.shortName})</span></h3>
+              </div>
+              <span className="org-count">{ahllGroup.projects.length} projects</span>
+            </header>
+            <div className="org-projects">
+              {ahllGroup.projects.map((project, index) => (
+                <article
+                  className="project-card featured-project org-project reveal"
+                  key={project.id}
+                  id={`project-${project.id}`}
+                  onPointerMove={tiltProjectCard}
+                  onPointerLeave={resetProjectCard}
+                >
+                  <div className="project-content">
+                    <div className="project-meta-row">
+                      <span className="org-project-index" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                      <span className={`project-status ${project.statusTone}`}>{project.status}</span>
+                      <span className="project-company">{ahllGroup.shortName}</span>
+                    </div>
+                    <div className="project-category">{project.category}</div>
+                    <h3>{project.title}</h3>
+                    <p>{project.description}</p>
+                    {project.scope && (
+                    <dl className="project-scope">
+                      {project.scope.map((row) => (
+                        <div key={row.label}>
+                          <dt>{row.label}</dt>
+                          <dd>{row.text}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    )}
+                    {project.statusNote && <p className="project-status-note">{project.statusNote}</p>}
+                    {project.stackGroups ? (
+                      <StackGroups groups={project.stackGroups} />
+                    ) : (
+                      <div className="tag-list">
+                        {project.stack.map((item) => <Tag key={item}>{item}</Tag>)}
+                      </div>
+                    )}
+                    <FeatureStrip features={project.features} />
+                  </div>
+                  <div className="project-preview">
+                    <ProjectVisual type={project.visual} />
+                  </div>
+                  <ProjectDetails project={project} />
+                </article>
+              ))}
+            </div>
+          </div>
+          <h3 className="projects-subheading reveal">More Projects</h3>
           <div className="projects-grid">
             {projects.map((project) => (
               <article
@@ -1338,6 +1679,7 @@ function App() {
           <div className="project-cursor-glow" ref={cursorGlowRef} aria-hidden="true" />
         </section>
 
+        {SECTION_VISIBILITY.blogs && (
         <section id="blogs" className="content-section">
           <SectionHeader
             eyebrow="Insights"
@@ -1348,7 +1690,9 @@ function App() {
             {blogs.map((blog) => <BlogCard blog={blog} key={blog.title} />)}
           </div>
         </section>
+        )}
 
+        {SECTION_VISIBILITY.testimonials && (
         <section id="testimonials" className="content-section">
           <SectionHeader
             eyebrow="Feedback"
@@ -1361,7 +1705,9 @@ function App() {
             ))}
           </div>
         </section>
+        )}
 
+        {SECTION_VISIBILITY.gallery && (
         <section id="gallery" className="content-section">
           <SectionHeader
             eyebrow="Snapshots"
@@ -1384,6 +1730,7 @@ function App() {
             {visibleGalleryItems.map((item) => <GalleryCard item={item} key={item.title} />)}
           </div>
         </section>
+        )}
 
         <section id="experience" className="content-section">
           <SectionHeader

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 
-const COLORS = ['#635BFF', '#7C3AED', '#EC4899', '#00D4FF']
+// Indigo, violet, soft cyan and blue: the site's accent family (no pink/neon).
+const COLORS = ['#635BFF', '#8B7CF6', '#6FD3E8', '#5B8DEF']
 const RGB = COLORS.map((hex) => [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16)))
 
 // Lines are stroked with the mid colour of the two node colours instead of a per-line gradient.

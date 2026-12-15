@@ -2,9 +2,9 @@ import { useEffect, useRef } from 'react'
 
 const BLOB_DEFS = [
   { rx: 0.14, ry: 0.28, speed: 0.00028, phase: 0, color: [99, 91, 255] },
-  { rx: 0.86, ry: 0.18, speed: 0.00041, phase: 1.9, color: [0, 212, 255] },
-  { rx: 0.58, ry: 0.78, speed: 0.00033, phase: 3.2, color: [168, 85, 247] },
-  { rx: 0.22, ry: 0.72, speed: 0.00024, phase: 5.1, color: [236, 72, 153] },
+  { rx: 0.86, ry: 0.18, speed: 0.00041, phase: 1.9, color: [111, 211, 232] },
+  { rx: 0.58, ry: 0.78, speed: 0.00033, phase: 3.2, color: [139, 124, 246] },
+  { rx: 0.22, ry: 0.72, speed: 0.00024, phase: 5.1, color: [91, 141, 239] },
 ]
 
 const DENSITY_CAP = 1.25 // soft gradients and faint 0.6px lines do not need full retina density
@@ -120,7 +120,7 @@ function MouseGlowBackground() {
         const r = Math.min(width, height) * 0.36
         const mg = ctx.createRadialGradient(smooth.x, smooth.y, 0, smooth.x, smooth.y, r)
         mg.addColorStop(0, 'rgba(99, 91, 255, 0.11)')
-        mg.addColorStop(0.38, 'rgba(0, 212, 255, 0.048)')
+        mg.addColorStop(0.38, 'rgba(111, 211, 232, 0.045)')
         mg.addColorStop(1, 'rgba(99, 91, 255, 0)')
         ctx.fillStyle = mg
         ctx.beginPath()
