@@ -3,11 +3,12 @@
 export const VIZ_THEMES = {
   stripe: {
     label: 'Stripe Blue',
-    // Default theme: indigo core, violet mid-field, soft cyan outer filaments.
-    swatches: ['#635BFF', '#8B7CF6', '#5CC8E6'],
-    palette: [[99,91,255],[139,124,246],[92,200,230],[91,141,239],[111,211,232],[56,189,248]],
-    halos: [[99,91,255],[92,200,230],[139,124,246]],
-    core: [99,91,255],
+    // Default theme for the radial field. swatches: outer rays → mid → inner core (blue → violet →
+    // pink). halos: warm atmosphere, its outer falloff, and the core glow (orange, yellow, pink).
+    swatches: ['#4C6FFF', '#8B5CF6', '#EC4899'],
+    palette: [[76,111,255],[139,92,246],[236,72,153],[251,146,60],[217,70,239],[96,165,250]],
+    halos: [[255,176,84],[255,214,140],[244,114,182]],
+    core: [236,72,153],
   },
   ocean: {
     label: 'Cyan / Aqua',
