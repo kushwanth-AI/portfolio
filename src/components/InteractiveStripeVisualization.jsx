@@ -3,32 +3,39 @@ import { VIZ_THEMES } from './vizThemes'
 
 /*
  * Featured Projects visual: a radial field of fine light rays fanning out from a glowing origin at
- * the lower middle of the frame, drawn as four independent layers:
+ * the lower middle of the frame, drawn as four layers:
  *   1. atmosphere  – warm radial glows (pre-rendered sprites) that breathe and lean towards the cursor
- *   2. rays        – hundreds of thin lines, each swaying on its own two-frequency angle and length cycle
- *   3. ray points  – small particles riding the rays, sliding along them and pulsing in size
+ *   2. rays        – hundreds of thin flexible curves (quadratic Béziers), each a small spring system
+ *   3. ray points  – particles riding the curves, sliding along them, with crisp cores and soft halos
  *   4. foreground  – a few brighter glowing particles with wider drift and stronger parallax
  *
- * Interaction (fine pointers only): the pointer is smoothed twice (an inertia-like lag), and each
- * ray's bend and each foreground particle's offset ease towards their targets, so motion starts,
- * stops and settles smoothly. Influence falls off with distance; layers respond at different
- * strengths. Touch devices get the autonomous motion only.
+ * Ray physics: every ray is a branch anchored at the origin with two bend nodes (middle and tip),
+ * each displaced perpendicular to the ray and integrated as a damped spring with its own stiffness
+ * and damping. A bending-stiffness term couples the nodes, so a push near the tip drags the middle
+ * along and a push at the middle whips the tip a moment later. A light coupling to angular
+ * neighbours lets disturbances spread a little to adjacent rays. Forces come from:
+ *   - a breeze: travelling waves across the fan's angle, so nearby rays sway together but not in sync
+ *   - the pointer: a localized push away from it plus a drag along its motion (brushing), weighted
+ *     to the nodes nearest the touch point and fading with distance
+ *   - taps on touch screens: a short ripple (pointerdown only, so page scrolling is never blocked)
+ * Under-damped springs give a brief oscillation and a smooth settle; nothing snaps.
  *
- * Performance: one canvas, density capped at 1.5, delta-time motion, ray segments batched into
- * a few dozen strokes per frame (colour x width x alpha buckets with static membership, so nothing
- * flickers between buckets), points batched per colour, glows are pre-rendered sprites (no
- * shadowBlur). Coarse pointers run at ~30fps; nothing runs off screen or in a hidden tab; reduced
- * motion gets a single static frame. Interaction is O(rays + points) per frame (a few thousand
- * distance checks), cheap enough that a spatial grid would cost more than it saves.
+ * Performance: one canvas at up to 2x density, fixed-step integration (sub-stepped at <= 16 ms),
+ * no allocations in the loop, ray pieces batched into a few dozen paths per frame (colour x width
+ * x alpha buckets with static membership, so nothing flickers between buckets), points batched per
+ * colour, glows are pre-rendered sprites (no shadowBlur). Coarse pointers run at ~30fps; nothing
+ * runs off screen or in a hidden tab; reduced motion gets a single static frame.
  */
 
-const DENSITY_CAP = 1.5
+const DENSITY_CAP = 2
 const TAU = Math.PI * 2
 const COARSE_FRAME = 1000 / 30
 const ALPHA_LEVELS = 6
 const SEGMENTS = 4
 const VARIANTS = 2 // per-ray colour variation: index 0 leans violet, 1 leans blue
 const SEED = 20251215
+const STEP = 1 / 60 // physics sub-step (seconds)
+const MAX_BEND = 46 // px: hard cap on node displacement so nothing can become chaotic
 
 // Deterministic PRNG so the composition is the same on every visit (and every resize rebuild).
 function mulberry32(seed) {
@@ -65,6 +72,7 @@ function buildField(w, h, geo) {
   const minA = -Math.PI + 0.07
   const maxA = -0.07
   const span = maxA - minA
+  const refLen = Math.max(rx, ry) * 0.55
 
   // Loose bundles give the fan an organic, uneven density instead of a uniform comb.
   const bundles = Array.from({ length: 14 }, () => minA + rand() * span)
@@ -82,21 +90,38 @@ function buildField(w, h, geo) {
     const reach = 1 / Math.sqrt((c / rx) ** 2 + (s / ry) ** 2)
     const prominent = rand() < 0.16
     const len = reach * (prominent ? 0.72 + rand() * 0.3 : 0.24 + 0.72 * Math.pow(rand(), 0.6))
+    // Longer rays are more flexible: lower natural frequency, larger breeze response.
+    const lenK = Math.pow(refLen / len, 0.35)
+    const f2 = (0.55 + rand() * 0.45) * lenK // tip natural frequency, Hz
+    const w2 = TAU * f2
+    const w1 = w2 * (1.45 + rand() * 0.3)
+    const zeta = 0.16 + rand() * 0.16 // under-damped: a brief, soft oscillation
     rays.push({
-      a0: ang,
+      a0: ang, ux: c, uy: s, nx: -s, ny: c,
       len,
-      r0: len * rand() * 0.05,
-      // Two sway frequencies per ray: periods ~14–40 s, so no two rays move in step.
-      aa1: 0.004 + rand() * 0.009, aw1: 0.00016 + rand() * 0.0003, ap1: rand() * TAU,
-      aa2: 0.002 + rand() * 0.004, aw2: 0.00041 + rand() * 0.0005, ap2: rand() * TAU,
-      la: 0.012 + rand() * 0.026, lw: 0.0002 + rand() * 0.00035, lp: rand() * TAU,
-      alpha: prominent ? 0.58 + rand() * 0.3 : 0.14 + rand() * 0.34,
+      r0: len * (0.02 + rand() * 0.07),
+      k1: w1 * w1, k2: w2 * w2, kc: w2 * w2 * (0.5 + rand() * 0.4),
+      c1: 2 * zeta * w1, c2: 2 * zeta * w2,
+      flex: (len / refLen) * (0.75 + rand() * 0.5),
+      // Independent sway on top of the shared breeze (two incommensurate frequencies).
+      na: 18 + rand() * 26, nw1: 0.21 + rand() * 0.35, np1: rand() * TAU, nw2: 0.53 + rand() * 0.6, np2: rand() * TAU,
+      la: 0.008 + rand() * 0.016, lw: 0.0002 + rand() * 0.0003, lp: rand() * TAU,
+      alpha: prominent ? 0.62 + rand() * 0.3 : 0.16 + rand() * 0.36,
       wide: prominent ? 1 : 0,
       variant: rand() < 0.5 ? 0 : 1,
-      depth: 0.6 + rand() * 0.7,
-      // Eased bend (applied with more weight towards the tip) and its per-frame geometry.
-      dx: 0, dy: 0, ux: 0, uy: 0, cl: 0,
+      // Spring state: perpendicular displacement and velocity of the middle (1) and tip (2) nodes.
+      q1: 0, v1: 0, q2: 0, v2: 0,
+      // Per-frame curve: start, control and end points (quadratic Bézier) and current length.
+      sx: 0, sy: 0, qx: 0, qy: 0, ex: 0, ey: 0, cl: len,
+      left: -1, right: -1,
     })
+  }
+
+  // Angular neighbours, for the light coupling that lets a disturbance spread to adjacent rays.
+  const order = rays.map((_, i) => i).sort((a, b) => rays[a].a0 - rays[b].a0)
+  for (let k = 0; k < order.length; k++) {
+    if (k > 0) rays[order[k]].left = order[k - 1]
+    if (k < order.length - 1) rays[order[k]].right = order[k + 1]
   }
 
   // Points riding the rays: most rays carry an end point, some carry one or two along their length.
@@ -111,11 +136,13 @@ function buildField(w, h, geo) {
       const outer = s0 > 0.55
       // Inner points draw from the warm half of the palette, outer points from the cool half.
       const pool = outer ? [0, 1, 5] : [2, 3, 4]
+      const r = (s0 > 0.95 ? 0.85 : 0.6) + rand() * (ray.wide ? 1.4 : 1.0)
       points.push({
         ray: i,
         s0,
-        sa: 0.008 + rand() * 0.02, sw: 0.0002 + rand() * 0.0004, sp: rand() * TAU,
-        r: (s0 > 0.95 ? 0.9 : 0.6) + rand() * (ray.wide ? 1.5 : 1.1),
+        sa: 0.008 + rand() * 0.018, sw: 0.0002 + rand() * 0.0004, sp: rand() * TAU,
+        r,
+        halo: r > 1.25,
         pw: 0.0008 + rand() * 0.0012, pp: rand() * TAU,
         band: Math.min(2, Math.floor((ray.alpha + rand() * 0.35) * 2.4)),
         c: pool[Math.floor(rand() * 3)],
@@ -137,8 +164,8 @@ function buildField(w, h, geo) {
       bx: geo.ox + c * d, by: geo.oy + s * d,
       ax: 6 + rand() * 10, ay: 4 + rand() * 8,
       wx: 0.00012 + rand() * 0.00022, wy: 0.00014 + rand() * 0.00022, ph: rand() * TAU,
-      r: (1.6 + rand() * 1.5) * fgScale,
-      c: [0, 1, 2, 3, 4, 5][Math.floor(rand() * 6)],
+      r: (1.5 + rand() * 1.4) * fgScale,
+      c: Math.floor(rand() * 6),
       depth: 0.8 + rand() * 0.6,
       pw: 0.0006 + rand() * 0.0008, pp: rand() * TAU,
       ox: 0, oy: 0, x: 0, y: 0,
@@ -163,37 +190,40 @@ function radialSprite(stops, size = 256) {
 function createPalette(theme, mode, dpr, small) {
   const dark = mode === 'dark'
   const [outer, mid, inner] = theme.swatches.map(hexToRgb)
-  // On the dark field, lift colours towards white so hairlines stay visible.
-  const lift = (c) => (dark ? mix(c, [255, 255, 255], 0.28) : c)
+  // Dark field: lift colours towards white so hairlines stay visible. Light field: deepen them a
+  // touch so thin lines hold their edge against the warm glow instead of washing out.
+  const tone = (c) => (dark ? mix(c, [255, 255, 255], 0.26) : mix(c, [20, 14, 60], 0.08))
   const variantTarget = [mid, outer]
 
-  // Segment colours run inner → mid → outer along each ray, with a slight per-variant lean.
   const segStroke = []
   for (let v = 0; v < VARIANTS; v++) {
     for (let k = 0; k < SEGMENTS; k++) {
       // Pink core, violet middle, blue tips: [inner, inner→mid, mid→outer, outer].
       const stops = [inner, mix(inner, mid, 0.6), mix(mid, outer, 0.45), outer]
       const c = mix(stops[k], variantTarget[v], 0.1)
-      segStroke.push(`rgb(${rgbStr(lift(c))})`)
+      segStroke.push(`rgb(${rgbStr(tone(c))})`)
     }
   }
 
-  const dotColors = theme.palette.map((c) => lift(c))
+  const dotColors = theme.palette.map((c) => tone(c))
   const [warm, warmOuter, core] = theme.halos
   const spriteR = (small ? 8 : 12) * dpr
+  const haloR = 4.5 * dpr
   return {
     theme, mode, dpr, dark, small,
     segStroke,
     dotFill: dotColors.map((c) => `rgb(${rgbStr(c)})`),
-    lineAlpha: dark ? 0.78 : 0.9,
-    atmosphere: radialSprite([[0, warm, 1], [0.4, warm, 0.88], [0.7, warmOuter, 0.42], [1, warmOuter, 0]]),
+    lineAlpha: dark ? 0.82 : 0.92,
+    atmosphere: radialSprite([[0, warm, 1], [0.4, warm, 0.86], [0.7, warmOuter, 0.4], [1, warmOuter, 0]]),
     midGlow: radialSprite([[0, mid, 0.8], [0.5, mid, 0.22], [1, mid, 0]]),
-    coreGlow: radialSprite([[0, core, 1], [0.38, core, 0.5], [1, core, 0]]),
-    atmosphereAlpha: dark ? 0.24 : 0.92,
-    midAlpha: dark ? 0.16 : 0.12,
-    coreAlpha: dark ? 0.5 : 0.78,
+    coreGlow: radialSprite([[0, core, 1], [0.35, core, 0.42], [1, core, 0]]),
+    atmosphereAlpha: dark ? 0.22 : 0.84,
+    midAlpha: dark ? 0.14 : 0.1,
+    coreAlpha: dark ? 0.4 : 0.52,
     fgSprites: dotColors.map((c) => radialSprite([[0, c, dark ? 0.5 : 0.42], [0.45, c, 0.14], [1, c, 0]], Math.ceil(spriteR * 2))),
     spriteR,
+    haloSprites: dotColors.map((c) => radialSprite([[0, c, dark ? 0.55 : 0.4], [0.5, c, 0.12], [1, c, 0]], Math.ceil(haloR * 2))),
+    haloR,
   }
 }
 
@@ -223,18 +253,22 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
     let pal = null
     let rafId = 0
     let lastTime = 0
+    let simTime = 0 // seconds of simulated time
+    let acc = 0 // physics accumulator (seconds)
     let documentVisible = !document.hidden
     let inView = false
     let reduced = motionQuery.matches
     let interactive = finePointerQuery.matches
-    // Pointer target, then two smoothing stages (sp follows ptr, sp2 follows sp) for inertia.
+    // Pointer target, a lightly smoothed pointer (for a clean velocity), its velocity, and the
+    // influence that fades the interaction in and out.
     const ptr = { x: 0, y: 0, inside: false }
-    const sp = { x: 0, y: 0 }
-    const sp2 = { x: 0, y: 0 }
+    const sp = { x: 0, y: 0, vx: 0, vy: 0 }
     let influence = 0
+    // Touch ripple: a short-lived push at the tap position.
+    const tap = { x: 0, y: 0, s: 0 }
     // Atmosphere lean, eased separately so the glow drifts slowly behind the pointer.
     const glow = { x: 0, y: 0 }
-    // Reused per-frame stroke buckets: [colour][width][alphaLevel] → flat coordinate list.
+    // Reused per-frame path buckets: [colour][width][alphaLevel] → flat list of quadratic pieces.
     let buckets = []
     let bucketLen = []
 
@@ -260,14 +294,15 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
         if (covered > 0 && covered < w * 0.4) cx = (w - covered) / 2 + covered * 0.25
       }
       geo = fanGeometry(w, h, cx)
-      sp.x = sp2.x = ptr.x = geo.ox; sp.y = sp2.y = ptr.y = h * 0.5
+      sp.x = ptr.x = geo.ox; sp.y = ptr.y = h * 0.5; sp.vx = sp.vy = 0
       field = buildField(w, h, geo)
       if (pal) pal = createPalette(themeRef.current, modeRef.current, dpr, w < 600)
-      const n = field.rays.length * 4
+      const n = field.rays.length * 6
       buckets = Array.from({ length: VARIANTS * SEGMENTS }, () =>
         [0, 1].map(() => Array.from({ length: ALPHA_LEVELS }, () => new Float32Array(n))))
       bucketLen = Array.from({ length: VARIANTS * SEGMENTS }, () => [0, 1].map(() => new Int32Array(ALPHA_LEVELS)))
-      // Resizing the canvas clears it: repaint now rather than waiting for the loop.
+      // Settle the breeze into its steady state, then paint now (resizing clears the canvas).
+      if (!reduced) for (let i = 0; i < 120; i++) physicsStep(STEP)
       drawFrame(performance.now(), true)
     }
 
@@ -277,61 +312,156 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
       }
     }
 
-    function update(t, dt) {
-      // Pointer: two exponential stages give a soft start and a gentle glide to a stop.
-      const k1 = 1 - Math.exp(-dt / 110)
-      const k2 = 1 - Math.exp(-dt / 170)
-      sp.x += (ptr.x - sp.x) * k1; sp.y += (ptr.y - sp.y) * k1
-      sp2.x += (sp.x - sp2.x) * k2; sp2.y += (sp.y - sp2.y) * k2
-      const targetInfluence = interactive && ptr.inside && !reduced ? 1 : 0
-      influence += (targetInfluence - influence) * (1 - Math.exp(-dt / (targetInfluence ? 380 : 900)))
-      if (Math.abs(targetInfluence - influence) < 0.001) influence = targetInfluence
+    // Distance from (px,py) to segment (ax,ay)-(bx,by); writes the closest parameter to out[0].
+    const closest = [0]
+    function segDist(px, py, ax, ay, bx, by) {
+      const dx = bx - ax, dy = by - ay
+      const l2 = dx * dx + dy * dy || 1
+      let t = ((px - ax) * dx + (py - ay) * dy) / l2
+      t = t < 0 ? 0 : t > 1 ? 1 : t
+      closest[0] = t
+      const ex = ax + dx * t - px, ey = ay + dy * t - py
+      return Math.sqrt(ex * ex + ey * ey)
+    }
 
+    // One fixed physics step for every ray (dt in seconds).
+    function physicsStep(dt) {
+      simTime += dt
+      const t = simTime
       const { ox, oy } = geo
-      const radius = Math.min(220, Math.max(110, Math.min(w, h) * 0.42))
-      const relX = (sp2.x - ox) * influence
-      const relY = (sp2.y - oy * 0.62) * influence
-
-      // Layer 1: the glow leans a little towards the pointer, slowly.
-      const kg = 1 - Math.exp(-dt / 600)
-      glow.x += (relX * 0.05 - glow.x) * kg
-      glow.y += (relY * 0.04 - glow.y) * kg
-
-      // Layer 2: rays sway on their own cycles; near the pointer they bend away from it.
-      const kr = 1 - Math.exp(-dt / 260)
+      const radius = Math.min(200, Math.max(100, Math.min(w, h) * 0.36))
+      const pointerOn = influence > 0.001
+      const tapOn = tap.s > 0.001
       const rays = field.rays
       for (let i = 0; i < rays.length; i++) {
         const r = rays[i]
-        const ang = r.a0 + (reduced ? 0 : Math.sin(t * r.aw1 + r.ap1) * r.aa1 + Math.sin(t * r.aw2 + r.ap2) * r.aa2)
-        r.ux = Math.cos(ang); r.uy = Math.sin(ang)
-        r.cl = r.len * (1 + (reduced ? 0 : Math.sin(t * r.lw + r.lp) * r.la))
-        let tx = relX * 0.012 * r.depth, ty = relY * 0.01 * r.depth
-        if (influence > 0) {
-          const d0 = r.r0 + 0.72 * (r.cl - r.r0)
-          const qx = ox + r.ux * d0 - sp2.x, qy = oy + r.uy * d0 - sp2.y
-          const d = Math.hypot(qx, qy)
-          if (d < radius && d > 0.001) {
-            const f = (1 - d / radius) ** 2 * 26 * influence * r.depth
-            tx += (qx / d) * f; ty += (qy / d) * f
+        // Breeze: two waves travelling across the fan plus a slow gust envelope, so adjacent rays
+        // sway together while distant ones do their own thing; plus each ray's own sway.
+        const a = r.a0
+        const breeze =
+          (46 * Math.sin(a * 3.1 - t * 0.42) +
+            28 * Math.sin(a * 7.7 + t * 0.29 + 1.3) +
+            22 * Math.sin(t * 0.13 + 0.7) * Math.sin(a * 1.9 - t * 0.09)) * r.flex
+        const own = r.na * r.flex * (Math.sin(t * r.nw1 + r.np1) * 0.65 + Math.sin(t * r.nw2 + r.np2) * 0.35)
+        let f1 = (breeze + own) * 0.55
+        let f2 = breeze + own
+
+        if (pointerOn || tapOn) {
+          // Current node positions (rest line plus perpendicular bend).
+          const d1 = r.r0 + 0.5 * (r.cl - r.r0)
+          const m1x = ox + r.ux * d1 + r.nx * r.q1, m1y = oy + r.uy * d1 + r.ny * r.q1
+          const m2x = ox + r.ux * r.cl + r.nx * r.q2, m2y = oy + r.uy * r.cl + r.ny * r.q2
+          const s0x = ox + r.ux * r.r0, s0y = oy + r.uy * r.r0
+          if (pointerOn) {
+            // Closest point on the branch to the pointer, as a position s along it (0..1).
+            let d = segDist(sp.x, sp.y, s0x, s0y, m1x, m1y)
+            let s = closest[0] * 0.5
+            const dB = segDist(sp.x, sp.y, m1x, m1y, m2x, m2y)
+            if (dB < d) { d = dB; s = 0.5 + closest[0] * 0.5 }
+            if (d < radius) {
+              const fall = (1 - d / radius) ** 2 * influence
+              // Which side of the branch the pointer is on: push away from it...
+              const px = s < 0.5 ? s0x + (m1x - s0x) * (s * 2) : m1x + (m2x - m1x) * (s * 2 - 1)
+              const py = s < 0.5 ? s0y + (m1y - s0y) * (s * 2) : m1y + (m2y - m1y) * (s * 2 - 1)
+              const side = (px - sp.x) * r.nx + (py - sp.y) * r.ny
+              const away = (side >= 0 ? 1 : -1) * 440
+              // ...and drag it along with the pointer's motion, like a hand brushing past.
+              const drag = (sp.vx * r.nx + sp.vy * r.ny) * 1.1
+              let f = (away + drag) * fall
+              f = f > 1100 ? 1100 : f < -1100 ? -1100 : f
+              // Spread to the nodes by where the touch is (hat weights): the touched part moves first.
+              const wB1 = s < 0.5 ? s * 2 : 2 - s * 2
+              const wB2 = s < 0.5 ? 0 : s * 2 - 1
+              f1 += f * wB1
+              f2 += f * wB2
+            }
+          }
+          if (tapOn) {
+            const dx = m2x - tap.x, dy = m2y - tap.y
+            const d = Math.sqrt(dx * dx + dy * dy)
+            const tr = radius * 1.2
+            if (d < tr) {
+              const side = dx * r.nx + dy * r.ny
+              const f = (side >= 0 ? 1 : -1) * 700 * (1 - d / tr) ** 2 * tap.s
+              f1 += f * 0.5
+              f2 += f
+            }
           }
         }
-        r.dx += (tx - r.dx) * kr; r.dy += (ty - r.dy) * kr
+
+        // Springs: anchor each node to rest, bending stiffness couples them, light neighbour pull.
+        const bendErr = r.q2 - 2 * r.q1
+        const nb = r.left >= 0 && r.right >= 0 ? (rays[r.left].q2 + rays[r.right].q2 - 2 * r.q2) * 3 : 0
+        const a1 = f1 - r.k1 * r.q1 + 2 * r.kc * bendErr - r.c1 * r.v1
+        const a2 = f2 - r.k2 * r.q2 - r.kc * bendErr - r.c2 * r.v2 + nb
+        r.v1 += a1 * dt; r.v2 += a2 * dt
+        r.q1 += r.v1 * dt; r.q2 += r.v2 * dt
+        if (r.q1 > MAX_BEND) { r.q1 = MAX_BEND; r.v1 = 0 } else if (r.q1 < -MAX_BEND) { r.q1 = -MAX_BEND; r.v1 = 0 }
+        if (r.q2 > MAX_BEND) { r.q2 = MAX_BEND; r.v2 = 0 } else if (r.q2 < -MAX_BEND) { r.q2 = -MAX_BEND; r.v2 = 0 }
+      }
+      if (tapOn) tap.s *= Math.exp(-dt / 0.18)
+    }
+
+    function update(t, dtMs) {
+      const dt = dtMs / 1000
+      // Pointer: light smoothing only (the springs supply the inertia); velocity from the smoothed path.
+      const k = 1 - Math.exp(-dtMs / 45)
+      const nx = sp.x + (ptr.x - sp.x) * k
+      const ny = sp.y + (ptr.y - sp.y) * k
+      const ivx = dt > 0 ? (nx - sp.x) / dt : 0
+      const ivy = dt > 0 ? (ny - sp.y) / dt : 0
+      const kv = 1 - Math.exp(-dtMs / 60)
+      sp.vx += (Math.max(-1600, Math.min(1600, ivx)) - sp.vx) * kv
+      sp.vy += (Math.max(-1600, Math.min(1600, ivy)) - sp.vy) * kv
+      sp.x = nx; sp.y = ny
+      const targetInfluence = interactive && ptr.inside && !reduced ? 1 : 0
+      influence += (targetInfluence - influence) * (1 - Math.exp(-dtMs / (targetInfluence ? 260 : 700)))
+      if (Math.abs(targetInfluence - influence) < 0.001) influence = targetInfluence
+
+      // Fixed-step springs: stable at any frame rate.
+      if (!reduced) {
+        acc += Math.min(dt, 0.1)
+        while (acc >= STEP) { physicsStep(STEP); acc -= STEP }
       }
 
-      // Layer 3: points ride their ray (inheriting its bend, a little amplified) and slide along it.
+      const { ox, oy } = geo
+      const relX = (sp.x - ox) * influence
+      const relY = (sp.y - oy * 0.62) * influence
+
+      // Layer 1: the glow leans a little towards the pointer, slowly.
+      const kg = 1 - Math.exp(-dtMs / 700)
+      glow.x += (relX * 0.04 - glow.x) * kg
+      glow.y += (relY * 0.03 - glow.y) * kg
+
+      // Layer 2 geometry: each ray as a quadratic Bézier through origin, middle node and tip.
+      const rays = field.rays
+      for (let i = 0; i < rays.length; i++) {
+        const r = rays[i]
+        r.cl = r.len * (1 + (reduced ? 0 : Math.sin(t * r.lw + r.lp) * r.la))
+        const d1 = r.r0 + 0.5 * (r.cl - r.r0)
+        const m1x = ox + r.ux * d1 + r.nx * r.q1, m1y = oy + r.uy * d1 + r.ny * r.q1
+        r.sx = ox + r.ux * r.r0; r.sy = oy + r.uy * r.r0
+        r.ex = ox + r.ux * r.cl + r.nx * r.q2; r.ey = oy + r.uy * r.cl + r.ny * r.q2
+        // Control point so the curve passes through the middle node at t = 0.5.
+        r.qx = 2 * m1x - (r.sx + r.ex) / 2
+        r.qy = 2 * m1y - (r.sy + r.ey) / 2
+      }
+
+      // Layer 3: points sit on the curve at their (gently sliding) parameter.
       const pts = field.points
       for (let i = 0; i < pts.length; i++) {
         const p = pts[i]
         const r = rays[p.ray]
-        const s = Math.min(1, p.s0 + (reduced ? 0 : Math.sin(t * p.sw + p.sp) * p.sa))
-        const d = r.r0 + s * (r.cl - r.r0)
-        const bend = Math.pow(s, 1.4) * 1.2
-        p.x = ox + r.ux * d + r.dx * bend
-        p.y = oy + r.uy * d + r.dy * bend
+        let s = p.s0 + (reduced ? 0 : Math.sin(t * p.sw + p.sp) * p.sa)
+        s = s > 1 ? 1 : s
+        const u = 1 - s
+        p.x = u * u * r.sx + 2 * u * s * r.qx + s * s * r.ex
+        p.y = u * u * r.sy + 2 * u * s * r.qy + s * s * r.ey
       }
 
-      // Layer 4: foreground particles drift more and react more strongly.
-      const kf = 1 - Math.exp(-dt / 200)
+      // Layer 4: foreground particles drift more and lean with stronger parallax.
+      const radius = Math.min(200, Math.max(100, Math.min(w, h) * 0.36))
+      const kf = 1 - Math.exp(-dtMs / 220)
       const fg = field.fg
       for (let i = 0; i < fg.length; i++) {
         const f = fg[i]
@@ -339,11 +469,11 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
         const by = f.by + (reduced ? 0 : Math.cos(t * f.wy + f.ph * 1.7) * f.ay)
         let tx = relX * -0.03 * f.depth, ty = relY * -0.025 * f.depth
         if (influence > 0) {
-          const dx = bx - sp2.x, dy = by - sp2.y
-          const d = Math.hypot(dx, dy)
+          const dx = bx - sp.x, dy = by - sp.y
+          const d = Math.sqrt(dx * dx + dy * dy)
           if (d < radius * 1.1 && d > 0.001) {
-            const k = (1 - d / (radius * 1.1)) ** 2 * 34 * influence * f.depth
-            tx += (dx / d) * k; ty += (dy / d) * k
+            const kk = (1 - d / (radius * 1.1)) ** 2 * 30 * influence * f.depth
+            tx += (dx / d) * kk; ty += (dy / d) * kk
           }
         }
         f.ox += (tx - f.ox) * kf; f.oy += (ty - f.oy) * kf
@@ -367,60 +497,77 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
       ctx.globalAlpha = pal.midAlpha * breatheCore
       ctx.drawImage(pal.midGlow, ox - rx * 0.95 + glow.x, oy - ry * 0.95 + glow.y, rx * 1.9, ry * 1.9)
       ctx.globalAlpha = pal.coreAlpha * breatheCore
-      ctx.drawImage(pal.coreGlow, ox - rx * 0.62 + glow.x * 1.4, oy - ry * 0.85 + glow.y * 1.4, rx * 1.24, ry * 1.5)
+      ctx.drawImage(pal.coreGlow, ox - rx * 0.5 + glow.x * 1.4, oy - ry * 0.7 + glow.y * 1.4, rx * 1.0, ry * 1.2)
       ctx.globalCompositeOperation = 'source-over'
 
-      // Layer 2: rays as SEGMENTS pieces each, bucketed so colour runs inner → outer along the ray.
+      // Layer 2: each curve split into SEGMENTS quadratic pieces (de Casteljau sub-curves), bucketed
+      // so colour runs inner → outer along the ray. The innermost piece is fainter, so hundreds of
+      // rays converging on the origin do not pile up into a haze.
       const rays = field.rays
       for (let c = 0; c < bucketLen.length; c++) { bucketLen[c][0].fill(0); bucketLen[c][1].fill(0) }
-      const segAlpha = [0.95, 1, 0.9, 0.72]
       for (let i = 0; i < rays.length; i++) {
         const r = rays[i]
-        let px = ox + r.ux * r.r0, py = oy + r.uy * r.r0
+        // B'(t) = 2(1-t)(Q-S) + 2t(E-Q)
+        const ax = r.qx - r.sx, ay = r.qy - r.sy
+        const bx = r.ex - r.qx, by = r.ey - r.qy
+        let t0 = 0
+        let x0 = r.sx, y0 = r.sy
         for (let k = 0; k < SEGMENTS; k++) {
-          const s = (k + 1) / SEGMENTS
-          const d = r.r0 + s * (r.cl - r.r0)
-          const bend = Math.pow(s, 1.5)
-          const nx = ox + r.ux * d + r.dx * bend
-          const ny = oy + r.uy * d + r.dy * bend
-          const lvl = Math.min(ALPHA_LEVELS - 1, Math.floor(r.alpha * segAlpha[k] * ALPHA_LEVELS))
+          const t1 = (k + 1) / SEGMENTS
+          const u1 = 1 - t1
+          const x1 = u1 * u1 * r.sx + 2 * u1 * t1 * r.qx + t1 * t1 * r.ex
+          const y1 = u1 * u1 * r.sy + 2 * u1 * t1 * r.qy + t1 * t1 * r.ey
+          // Sub-curve control point: P(t0) + (t1 - t0)/2 · B'(t0).
+          const h0 = (t1 - t0) * (1 - t0), h1 = (t1 - t0) * t0
+          const qx = x0 + h0 * ax + h1 * bx
+          const qy = y0 + h0 * ay + h1 * by
+          const segA = k === 0 ? 0.62 : k === 3 ? 0.8 : 1
+          const lvl = Math.min(ALPHA_LEVELS - 1, Math.floor(r.alpha * segA * ALPHA_LEVELS))
           const ci = r.variant * SEGMENTS + k
           const arr = buckets[ci][r.wide][lvl]
           let n = bucketLen[ci][r.wide][lvl]
-          arr[n++] = px; arr[n++] = py; arr[n++] = nx; arr[n++] = ny
+          arr[n++] = x0; arr[n++] = y0; arr[n++] = qx; arr[n++] = qy; arr[n++] = x1; arr[n++] = y1
           bucketLen[ci][r.wide][lvl] = n
-          px = nx; py = ny
+          x0 = x1; y0 = y1; t0 = t1
         }
       }
       ctx.lineCap = 'round'
       for (let c = 0; c < buckets.length; c++) {
         ctx.strokeStyle = pal.segStroke[c]
         for (let wi = 0; wi < 2; wi++) {
-          ctx.lineWidth = wi ? 0.95 : 0.55
+          ctx.lineWidth = wi ? 0.8 : 0.42
           for (let l = 0; l < ALPHA_LEVELS; l++) {
             const n = bucketLen[c][wi][l]
             if (!n) continue
             const arr = buckets[c][wi][l]
             ctx.globalAlpha = pal.lineAlpha * ((l + 0.5) / ALPHA_LEVELS)
             ctx.beginPath()
-            for (let k = 0; k < n; k += 4) { ctx.moveTo(arr[k], arr[k + 1]); ctx.lineTo(arr[k + 2], arr[k + 3]) }
+            for (let k = 0; k < n; k += 6) { ctx.moveTo(arr[k], arr[k + 1]); ctx.quadraticCurveTo(arr[k + 2], arr[k + 3], arr[k + 4], arr[k + 5]) }
             ctx.stroke()
           }
         }
       }
 
-      // Layer 3: points, one path per colour and brightness band; size pulses smoothly.
+      // Layer 3: soft halos for the larger points (sprites), then crisp cores on top.
       const pts = field.points
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.globalAlpha = 0.85
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i]
+        if (!p.halo) continue
+        ctx.drawImage(pal.haloSprites[p.c], p.x * dpr - pal.haloR, p.y * dpr - pal.haloR)
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       for (let c = 0; c < pal.dotFill.length; c++) {
         ctx.fillStyle = pal.dotFill[c]
         for (let band = 0; band < 3; band++) {
-          ctx.globalAlpha = 0.5 + band * 0.22
+          ctx.globalAlpha = 0.62 + band * 0.19
           ctx.beginPath()
           let any = false
           for (let i = 0; i < pts.length; i++) {
             const p = pts[i]
             if (p.c !== c || p.band !== band) continue
-            const rr = p.r * (reduced ? 1 : 0.82 + 0.18 * Math.sin(t * p.pw + p.pp))
+            const rr = p.r * (reduced ? 1 : 0.84 + 0.16 * Math.sin(t * p.pw + p.pp))
             ctx.moveTo(p.x + rr, p.y)
             ctx.arc(p.x, p.y, rr, 0, TAU)
             any = true
@@ -438,7 +585,7 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
         ctx.drawImage(pal.fgSprites[f.c], f.x * dpr - pal.spriteR, f.y * dpr - pal.spriteR)
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      ctx.globalAlpha = 0.92
+      ctx.globalAlpha = 0.95
       for (let c = 0; c < pal.dotFill.length; c++) {
         ctx.fillStyle = pal.dotFill[c]
         ctx.beginPath()
@@ -466,7 +613,7 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
       const dt = lastTime ? Math.min(t - lastTime, 100) : 16.7
       lastTime = t
       if (!field) return
-      update(t, once ? 1000 : dt)
+      update(t, once ? 0 : dt)
       render(t)
     }
 
@@ -488,17 +635,27 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
     }
 
     function onMove(e) {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return
       const r = canvas.getBoundingClientRect()
       ptr.x = e.clientX - r.left
       ptr.y = e.clientY - r.top
       if (!ptr.inside) {
         // Start the smoothed pointer where the cursor enters, so nothing jumps.
         ptr.inside = true
-        if (influence < 0.05) { sp.x = sp2.x = ptr.x; sp.y = sp2.y = ptr.y }
+        if (influence < 0.05) { sp.x = ptr.x; sp.y = ptr.y; sp.vx = sp.vy = 0 }
       }
     }
 
     function onLeave() { ptr.inside = false }
+
+    // Touch: a gentle ripple from the tap point. pointerdown only, so scrolling is never captured.
+    function onDown(e) {
+      if (e.pointerType !== 'touch' || reduced) return
+      const r = canvas.getBoundingClientRect()
+      tap.x = e.clientX - r.left
+      tap.y = e.clientY - r.top
+      tap.s = 1
+    }
 
     function onVis() {
       documentVisible = !document.hidden
@@ -512,8 +669,9 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
         stop()
         ptr.inside = false
         influence = 0
+        tap.s = 0
         glow.x = glow.y = 0
-        for (const r of field?.rays || []) { r.dx = 0; r.dy = 0 }
+        for (const r of field?.rays || []) { r.q1 = r.q2 = r.v1 = r.v2 = 0 }
         for (const f of field?.fg || []) { f.ox = 0; f.oy = 0 }
         drawFrame(performance.now(), true)
       } else {
@@ -543,6 +701,7 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
 
     canvas.addEventListener('pointermove', onMove, { passive: true })
     canvas.addEventListener('pointerleave', onLeave)
+    canvas.addEventListener('pointerdown', onDown, { passive: true })
     document.addEventListener('visibilitychange', onVis)
     motionQuery.addEventListener('change', onMotionPreference)
     finePointerQuery.addEventListener('change', onPointerType)
@@ -553,6 +712,7 @@ function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' })
       if (resizeRaf) cancelAnimationFrame(resizeRaf)
       canvas.removeEventListener('pointermove', onMove)
       canvas.removeEventListener('pointerleave', onLeave)
+      canvas.removeEventListener('pointerdown', onDown)
       document.removeEventListener('visibilitychange', onVis)
       motionQuery.removeEventListener('change', onMotionPreference)
       finePointerQuery.removeEventListener('change', onPointerType)
