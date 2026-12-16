@@ -177,14 +177,14 @@ const ahllGroup = {
   projects: [
     {
       id: 'hey-apollo',
-      status: 'In Progress',
+      status: 'Current Project',
       statusTone: 'in-progress',
       category: 'Healthcare · Enterprise AI · Voice AI',
       title: 'Hey Apollo — Multilingual Voice-Based Hospital Service Request Application',
       description:
         'A multilingual voice application that lets hospital inpatients raise non-clinical service requests such as food, housekeeping, maintenance and linen simply by speaking. Patients say “Hey Apollo”, and the application records the request, transcribes it in English, Hindi, Telugu, Tamil, Kannada or Malayalam, understands one or more requests from a single utterance, applies clinical safety checks, routes valid requests to Apollo’s hospital ticketing systems and replies with a localised voice response.',
       statusNote:
-        'Core voice, AI and hospital-integration workflows have been developed and integrated with the hospital UAT environment. Production hardening and remaining application integration work are ongoing.',
+        'Worked on the application’s multilingual voice-based service request workflows, spanning wake-word detection, speech recognition, hybrid AI intent understanding, clinical safety checks and hospital ticketing API integration.',
       stack: ['Flutter', 'Picovoice Porcupine', 'Python', 'FastAPI', 'OpenAI', 'Sarvam AI', 'Whisper', 'Embeddings', 'Vector Search', 'PostgreSQL', 'SQLAlchemy', 'Redis', 'Docker', 'Langfuse'],
       visual: 'voice',
       features: [
@@ -586,7 +586,7 @@ const experiences = [
       'Working on Hey Apollo, a multilingual voice-based hospital service request application that lets inpatients raise non-clinical service requests by voice in English, Hindi, Telugu, Tamil, Kannada and Malayalam.',
       'The application uses Picovoice Porcupine for on-device wake-word detection, Sarvam AI and OpenAI Whisper for multilingual speech recognition, and Sarvam AI and OpenAI text-to-speech for localised voice responses.',
       'AI-powered intent understanding combines deterministic phrase matching, embedding-based vector retrieval and LLM fallback to handle multiple requests from a single utterance, with clinical safety checks that keep clinical concerns out of routine service tickets.',
-      'Validated requests are integrated with Apollo hospital service request APIs, with idempotency and safe retry handling. Core workflows are integrated with the hospital UAT environment; production hardening is ongoing.',
+      'Validated requests are raised through Apollo hospital service request APIs, with idempotency and safe retry handling.',
       'Contributed to Elixir, an enterprise elderly-care management platform with resident, family, admin/desk and staff/caretaker portals covering resident and clinical care workflows, care operations, administration and billing.',
     ],
   },
@@ -596,13 +596,13 @@ const experiences = [
     type: 'Full-time',
     period: 'June 2024 - Mar 2026',
     location: 'Hyderabad, India',
-    project: 'NLP-to-SQL / AI-Driven SQL Generation - Completed Apr 2026',
+    project: 'NLP-to-SQL / AI-Driven SQL Generation',
     achievements: [
       'Designed and deployed enterprise AI agents using LangChain and LangGraph to automate complex multi-step workflows and enable natural language data interactions.',
       'Built and optimized RAG pipelines with vector databases (Pinecone, FAISS, Chroma) enabling high-accuracy semantic search over large enterprise knowledge bases.',
       'Developed secure RESTful APIs using FastAPI to integrate LLM models with backend systems, databases, and enterprise platforms at production scale.',
       'Implemented enterprise-grade authentication using Microsoft Entra ID, OAuth 2.0, and JWT to protect AI-driven applications and manage role-based user access.',
-      'Engineered an AI-driven SQL generation system using knowledge graphs that translates natural language into optimized SQL queries for non-technical users. Completed April 2026.',
+      'Engineered an AI-driven SQL generation system using knowledge graphs that translates natural language into optimized SQL queries for non-technical users.',
       'Built real-time asset monitoring system with AI-powered anomaly detection, reducing equipment downtime across critical infrastructure.',
       'Collaborated with cross-functional teams to gather requirements, iterate on AI solutions, and deliver production-ready features within sprint timelines.',
     ],
@@ -1411,7 +1411,7 @@ function App() {
                     <span className="dashboard-kicker">Healthcare AI Operations</span>
                     <strong>Service Request Console</strong>
                   </div>
-                  <span className="live-badge">Live</span>
+                  <span className="live-badge">Hey Apollo</span>
                 </div>
 
                 <div className="metric-grid">
@@ -1438,11 +1438,15 @@ function App() {
                 </div>
 
                 <div className="workflow-list">
-                  {['Wake-word detection', 'Intent understanding', 'Request routing'].map((item) => (
+                  {[
+                    ['Wake-word detection', 'Porcupine'],
+                    ['Intent understanding', 'Hybrid AI'],
+                    ['Request routing', 'Ticketing API'],
+                  ].map(([item, tech]) => (
                     <div className="workflow-item" key={item}>
                       <span />
                       <p>{item}</p>
-                      <small>Ready</small>
+                      <small>{tech}</small>
                     </div>
                   ))}
                 </div>
