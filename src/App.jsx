@@ -61,7 +61,7 @@ import kushwanthPhoto896 from './assets/kushwanth-896.webp'
 import AvatarBadge from './components/AvatarBadge'
 import InteractiveNetworkBackground from './components/InteractiveNetworkBackground'
 import InteractiveStripeVisualization from './components/InteractiveStripeVisualization'
-import { VIZ_THEMES } from './components/vizThemes'
+import { DEFAULT_VIZ_THEME, VIZ_THEMES } from './components/vizThemes'
 import MouseGlowBackground from './components/MouseGlowBackground'
 
 const technologies = [
@@ -1043,7 +1043,11 @@ function App() {
   const [activeSection, setActiveSection] = useState('about')
   const [galleryFilter, setGalleryFilter] = useState('All')
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' })
-  const [vizTheme, setVizTheme] = useState(() => localStorage.getItem('viz-theme') || 'stripe')
+  // A saved theme that no longer exists (e.g. one from an older palette set) falls back to the default.
+  const [vizTheme, setVizTheme] = useState(() => {
+    const saved = localStorage.getItem('viz-theme')
+    return saved && VIZ_THEMES[saved] ? saved : DEFAULT_VIZ_THEME
+  })
   const [showVizPicker, setShowVizPicker] = useState(false)
   const vizPickerRef = useRef(null)
   const cursorSpotRef = useRef(null)
@@ -1623,29 +1627,30 @@ function App() {
                 <span>Theme</span>
                 <ChevronDown className="viz-theme-chevron" size={14} aria-hidden="true" />
               </button>
-              {showVizPicker && (
-                <div className="viz-theme-panel" id="viz-theme-menu" role="menu" aria-label="Visualization theme" onKeyDown={handleVizMenuKey}>
-                  <div className="viz-panel-label" aria-hidden="true">Visualization</div>
-                  {Object.entries(VIZ_THEMES).map(([key, t]) => (
-                    <button
-                      key={key}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={vizTheme === key}
-                      className={`viz-theme-option ${vizTheme === key ? 'is-active' : ''}`}
-                      onClick={() => { setVizTheme(key); closeVizPicker() }}
-                    >
-                      <span className="viz-swatches">
-                        {t.swatches.map((s) => (
-                          <span key={s} className="viz-swatch" style={{ background: s }} />
-                        ))}
-                      </span>
-                      <span className="viz-option-label">{t.label}</span>
-                      {vizTheme === key && <span className="viz-check" aria-hidden="true">✓</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
+              {/* Always mounted so it can fade out as well as in; hidden (visibility) when closed. */}
+              <div
+                className={`viz-theme-panel ${showVizPicker ? 'is-open' : ''}`}
+                id="viz-theme-menu"
+                role="menu"
+                aria-label="Visualization theme"
+                aria-hidden={!showVizPicker}
+                onKeyDown={handleVizMenuKey}
+              >
+                {Object.entries(VIZ_THEMES).map(([key, t]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={vizTheme === key}
+                    tabIndex={showVizPicker ? 0 : -1}
+                    className={`viz-theme-option ${vizTheme === key ? 'is-active' : ''}`}
+                    onClick={() => { setVizTheme(key); closeVizPicker() }}
+                  >
+                    <span className="viz-option-label">{t.label}</span>
+                    {vizTheme === key && <span className="viz-check" aria-hidden="true">✓</span>}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
           <div className="org-group">

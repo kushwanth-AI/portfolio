@@ -1384,28 +1384,29 @@ p {
   position: absolute;
   top: calc(100% + 8px);
   left: 0;
-  min-width: 210px;
-  padding: 8px;
+  min-width: 196px;
+  padding: 6px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-md);
   background: rgba(20, 23, 34, 0.96);
   backdrop-filter: blur(24px);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
-  animation: vizPanelIn 0.15s ease;
+  /* Closed: faded out, 4px low and not interactive. visibility flips only after the fade-out, so
+     closing animates too; it is out of the tab order and hit-testing while hidden. Transform and
+     opacity only, so opening never causes layout. The global reduced-motion rule makes it instant. */
+  opacity: 0;
+  transform: translateY(4px);
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
 }
 
-@keyframes vizPanelIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.viz-panel-label {
-  padding: 6px 10px 8px;
-  color: #858c9c;
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.viz-theme-panel.is-open {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s;
 }
 
 .viz-theme-option {
@@ -1430,20 +1431,6 @@ p {
 .viz-theme-option.is-active {
   background: rgba(255, 255, 255, 0.06);
   color: #fff;
-}
-
-.viz-swatches {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.viz-swatch {
-  display: block;
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  flex-shrink: 0;
 }
 
 .viz-option-label {
@@ -1478,10 +1465,6 @@ p {
   border-color: var(--line);
   background: rgba(255, 255, 255, 0.97);
   box-shadow: 0 20px 50px rgba(14, 18, 32, 0.14);
-}
-
-[data-theme="light"] .viz-panel-label {
-  color: var(--text-3);
 }
 
 [data-theme="light"] .viz-theme-option {
@@ -3830,7 +3813,7 @@ footer span {
   }
 
   .viz-theme-panel {
-    min-width: min(210px, calc(100vw - 44px));
+    min-width: min(196px, calc(100vw - 44px));
   }
 
   .project-card h3 {
@@ -4224,13 +4207,8 @@ footer span {
   }
 
   .viz-theme-panel {
-    min-width: min(200px, calc(100vw - 36px));
+    min-width: min(188px, calc(100vw - 36px));
     padding: 6px;
-  }
-
-  .viz-panel-label {
-    padding: 4px 8px 6px;
-    font-size: 0.62rem;
   }
 
   .viz-theme-option {

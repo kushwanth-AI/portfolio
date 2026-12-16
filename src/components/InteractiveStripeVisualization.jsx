@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { VIZ_THEMES } from './vizThemes'
+import { DEFAULT_VIZ_THEME, VIZ_THEMES } from './vizThemes'
 
 /*
  * Featured Projects visual: a radial field of fine light rays fanning out from a glowing origin at
@@ -227,14 +227,14 @@ function createPalette(theme, mode, dpr, small) {
   }
 }
 
-function InteractiveStripeVisualization({ themeKey = 'stripe', mode = 'light' }) {
+function InteractiveStripeVisualization({ themeKey = DEFAULT_VIZ_THEME, mode = 'light' }) {
   const canvasRef = useRef(null)
-  const themeRef = useRef(VIZ_THEMES[themeKey] || VIZ_THEMES.stripe)
+  const themeRef = useRef(VIZ_THEMES[themeKey] || VIZ_THEMES[DEFAULT_VIZ_THEME])
   const modeRef = useRef(mode)
   const redrawRef = useRef(null)
 
   useEffect(() => {
-    themeRef.current = VIZ_THEMES[themeKey] || VIZ_THEMES.stripe
+    themeRef.current = VIZ_THEMES[themeKey] || VIZ_THEMES[DEFAULT_VIZ_THEME]
     modeRef.current = mode
     redrawRef.current?.()
   }, [themeKey, mode])
