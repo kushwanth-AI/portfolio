@@ -1339,44 +1339,10 @@ p {
   display: block;
 }
 
-/* Architecture legend over the visual */
-.project-workflow {
-  position: absolute;
-  top: 20px;
-  right: 20px;
-  z-index: 10;
-  display: grid;
-  gap: 6px;
-  width: 156px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: rgba(16, 18, 26, 0.72);
-  backdrop-filter: blur(14px);
-  pointer-events: none;
-}
-
-.project-workflow span {
-  position: relative;
-  color: #c9ccd6;
-  font-size: 0.7rem;
-  font-weight: 550;
-  letter-spacing: 0.01em;
-}
-
-.project-workflow span:not(:last-child)::after {
-  display: block;
-  width: 1px;
-  height: 10px;
-  margin: 5px 0 0 6px;
-  background: linear-gradient(180deg, var(--accent), transparent);
-  content: "";
-}
-
-/* Visualization theme picker */
+/* Visualization theme picker: a compact button at the top-left; its menu drops down. */
 .viz-theme-picker {
   position: absolute;
-  bottom: 16px;
+  top: 16px;
   left: 16px;
   z-index: 12;
 }
@@ -1398,6 +1364,16 @@ p {
   transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
+.viz-theme-chevron {
+  margin-left: -2px;
+  opacity: 0.7;
+  transition: transform 0.2s ease;
+}
+
+.viz-theme-btn.is-open .viz-theme-chevron {
+  transform: rotate(180deg);
+}
+
 .viz-theme-btn:hover {
   border-color: rgba(255, 255, 255, 0.24);
   background: rgba(25, 29, 41, 0.92);
@@ -1406,7 +1382,7 @@ p {
 
 .viz-theme-panel {
   position: absolute;
-  bottom: calc(100% + 10px);
+  top: calc(100% + 8px);
   left: 0;
   min-width: 210px;
   padding: 8px;
@@ -1419,7 +1395,7 @@ p {
 }
 
 @keyframes vizPanelIn {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(-6px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
@@ -1485,15 +1461,6 @@ p {
 [data-theme="light"] .stripe-viz {
   background:
     radial-gradient(ellipse at 50% 48%, #fffdf9 0%, #fbf7f0 42%, #f5efe5 100%);
-}
-
-[data-theme="light"] .project-workflow {
-  border-color: var(--line);
-  background: rgba(255, 255, 255, 0.72);
-}
-
-[data-theme="light"] .project-workflow span {
-  color: var(--text-2);
 }
 
 [data-theme="light"] .viz-theme-btn {
@@ -3695,10 +3662,6 @@ footer span {
     gap: 12px;
   }
 
-  .project-workflow {
-    display: none;
-  }
-
   .project-hero-wrap {
     border-radius: var(--radius-lg);
   }
@@ -3713,7 +3676,7 @@ footer span {
   }
 
   .viz-theme-picker {
-    bottom: 14px;
+    top: 14px;
     left: 14px;
   }
 
@@ -3856,20 +3819,14 @@ footer span {
   }
 
   .viz-theme-picker {
-    bottom: 12px;
+    top: 12px;
     left: 12px;
   }
 
-  .viz-theme-btn span {
-    display: none;
-  }
-
   .viz-theme-btn {
-    width: 40px;
-    height: 40px;
-    padding: 0;
-    justify-content: center;
-    gap: 0;
+    min-height: 34px;
+    padding: 0 12px;
+    gap: 6px;
   }
 
   .viz-theme-panel {
@@ -4262,7 +4219,7 @@ footer span {
   }
 
   .viz-theme-picker {
-    bottom: 10px;
+    top: 10px;
     left: 10px;
   }
 

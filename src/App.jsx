@@ -1073,9 +1073,39 @@ function App() {
         setShowVizPicker(false)
       }
     }
-    document.addEventListener('mousedown', closeOnOutside)
-    return () => document.removeEventListener('mousedown', closeOnOutside)
+    function closeOnEscape(e) {
+      if (e.key === 'Escape') {
+        setShowVizPicker(false)
+        vizPickerRef.current?.querySelector('.viz-theme-btn')?.focus()
+      }
+    }
+    // Keyboard users land on the current theme when the menu opens.
+    vizPickerRef.current?.querySelector('.viz-theme-option.is-active')?.focus({ preventScroll: true })
+    document.addEventListener('pointerdown', closeOnOutside)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutside)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
   }, [showVizPicker])
+
+  function closeVizPicker() {
+    setShowVizPicker(false)
+    vizPickerRef.current?.querySelector('.viz-theme-btn')?.focus({ preventScroll: true })
+  }
+
+  function handleVizMenuKey(event) {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const options = [...event.currentTarget.querySelectorAll('.viz-theme-option')]
+    const index = options.indexOf(document.activeElement)
+    const last = options.length - 1
+    const next = event.key === 'Home' ? 0
+      : event.key === 'End' ? last
+        : event.key === 'ArrowDown' ? (index >= last ? 0 : index + 1)
+          : (index <= 0 ? last : index - 1)
+    options[next]?.focus()
+  }
 
   useEffect(() => {
     const revealItems = document.querySelectorAll('.reveal')
@@ -1579,32 +1609,31 @@ function App() {
           />
           <div className="project-hero-wrap">
             <InteractiveStripeVisualization themeKey={vizTheme} mode={theme} />
-            <div className="project-workflow" aria-hidden="true">
-              {['Wake Word', 'Speech-to-Text', 'Intent AI', 'Safety Rules', 'FastAPI', 'Hospital APIs'].map((step) => (
-                <span key={step}>{step}</span>
-              ))}
-            </div>
             <div className="viz-theme-picker" ref={vizPickerRef}>
               <button
-                className="viz-theme-btn"
+                className={`viz-theme-btn ${showVizPicker ? 'is-open' : ''}`}
                 type="button"
                 aria-label="Change visualization theme"
+                aria-haspopup="menu"
                 aria-expanded={showVizPicker}
+                aria-controls="viz-theme-menu"
                 onClick={() => setShowVizPicker((p) => !p)}
               >
-                <Palette size={15} />
+                <Palette size={15} aria-hidden="true" />
                 <span>Theme</span>
+                <ChevronDown className="viz-theme-chevron" size={14} aria-hidden="true" />
               </button>
               {showVizPicker && (
-                <div className="viz-theme-panel" role="menu">
-                  <div className="viz-panel-label">Visualization</div>
+                <div className="viz-theme-panel" id="viz-theme-menu" role="menu" aria-label="Visualization theme" onKeyDown={handleVizMenuKey}>
+                  <div className="viz-panel-label" aria-hidden="true">Visualization</div>
                   {Object.entries(VIZ_THEMES).map(([key, t]) => (
                     <button
                       key={key}
                       type="button"
-                      role="menuitem"
+                      role="menuitemradio"
+                      aria-checked={vizTheme === key}
                       className={`viz-theme-option ${vizTheme === key ? 'is-active' : ''}`}
-                      onClick={() => { setVizTheme(key); setShowVizPicker(false) }}
+                      onClick={() => { setVizTheme(key); closeVizPicker() }}
                     >
                       <span className="viz-swatches">
                         {t.swatches.map((s) => (
@@ -1612,7 +1641,7 @@ function App() {
                         ))}
                       </span>
                       <span className="viz-option-label">{t.label}</span>
-                      {vizTheme === key && <span className="viz-check">✓</span>}
+                      {vizTheme === key && <span className="viz-check" aria-hidden="true">✓</span>}
                     </button>
                   ))}
                 </div>
